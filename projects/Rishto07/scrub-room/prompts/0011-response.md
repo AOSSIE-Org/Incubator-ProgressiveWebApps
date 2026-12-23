@@ -1,0 +1,1 @@
+Rebuilding `scrub-room` with minimal app-shell precaching (keeping `@huggingface/transformers` and ONNX WASM out of the initial offline cache so rules-only users stay lightweight).

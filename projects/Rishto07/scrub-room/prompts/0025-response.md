@@ -1,0 +1,1 @@
+Running the real end-to-end Playwright browser test against live `xollama` (`http://127.0.0.1:22434`, `phi4-mini:latest`, CPU fallback) through ScrubRoom's UI. Secret-leakage scan is clean (0 real credentials; only 2 synthetic fixture headers in `benchmark.test.ts`).

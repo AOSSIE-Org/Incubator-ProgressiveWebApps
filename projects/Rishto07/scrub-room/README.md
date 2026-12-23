@@ -1,0 +1,47 @@
+# ScrubRoom
+
+A privacy-first, local-only Progressive Web App that helps developers prepare AI coding conversations for safe public sharing and open-source contributions.
+
+```text
+IMPORT → DETECT → REVIEW → REDACT → VALIDATE → EXPORT
+```
+
+## Features (Phase 04)
+
+- **Multi-format import:** Paste plain text, load a synthetic demo, drag-and-drop or upload `.txt`, `.md`, or documented JSON (`[{ role, content }]` or `{ messages: [...] }`).
+- **Deterministic local detection (Web Worker):** Detects private key blocks, cloud/DB connection URIs, API keys/tokens (GitHub, OpenAI/Anthropic, AWS, Google, Slack, Stripe, JWT), auth headers, env secret assignments, email addresses, international & Indian phone numbers, PAN/SSN/Aadhaar patterns, IPv4/IPv6 addresses, and user-specific Windows/Unix paths.
+- **Human review workspace:** 3-pane desktop layout + responsive mobile drawer, inline clickable highlights, accept/reject individual findings, accept by category, manual redaction from text selection, undo/redo, search/filter, keyboard shortcuts (`[`, `]`, `a`, `r`, `Ctrl+Z`, `Ctrl+Y`), light/dark themes.
+- **Session-consistent pseudonymisation:** Repeated identical values map to stable placeholders (`[EMAIL_001]`, `[SECRET_001]`, `[CREDENTIAL_001]`). Reverse maps remain strictly in RAM and are never exported.
+- **AOSSIE `prompts/` ZIP export:** Generates `prompts/0001-prompt.md`, `prompts/0002-response.md`, etc. with ordering validation, missing-response warnings, ZIP integrity re-verification, and sanitised Markdown export.
+- **Offline PWA:** Pre-caches the entire static app shell via service worker (`vite.config.ts` build-time manifest injection). Never caches imported user documents.
+
+## Stack Choice (Incubator Deviation Note)
+
+AOSSIE's incubator README prefers SvelteKit static adapter as a non-binding preference. **ScrubRoom** uses **React 19 + strict TypeScript + Vite + Tailwind CSS v4** to leverage accessible React testing tooling (`vitest`, `jsdom`, `@axe-core/playwright`), rapid contributor familiarity, and zero-backend static builds (`base: './'` for GitHub Pages subdirectories).
+
+## Screenshots (Local Playwright Capture)
+
+- Desktop Import: `screenshots/desktop-import.png`
+- Desktop Review: `screenshots/desktop-review.png`
+- Desktop Export: `screenshots/desktop-export.png`
+- Mobile Import: `screenshots/mobile-import.png`
+- Mobile Review: `screenshots/mobile-review.png`
+
+*Demo video and live GitHub Pages deployment are pending Phase 05 / submission approval — not fabricated here.*
+
+## Run Locally
+
+```bash
+npm install
+npm run dev          # local dev server
+npm run typecheck    # strict tsc --noEmit
+npm run lint         # eslint .
+npm test             # vitest unit, integration & synthetic benchmark
+npm run build        # production static build in dist/
+npm run test:e2e     # Playwright desktop + mobile + axe + offline tests
+```
+
+## License & Submission Status
+
+- Licensed under **GPL-3.0-only** to match `AOSSIE-Org/Incubator-ProgressiveWebApps`.
+- **Pending before upstream PR:** Signed `CAA.md` (must be signed manually by the human contributor), full exported `prompts/` transcript sequence, demo video, and optional folder-name confirmation (`ScrubRoom` vs lowercase `scrub-room`).

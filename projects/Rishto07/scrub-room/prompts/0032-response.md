@@ -1,0 +1,1 @@
+Checking the Tesseract OCR console/progress output (`task-608`) and waiting on live Browser NER (`task-604`).

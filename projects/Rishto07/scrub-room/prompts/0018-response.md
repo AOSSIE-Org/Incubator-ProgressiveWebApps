@@ -1,0 +1,1 @@
+Phase 06 baseline reproduced (`typecheck=0`, `lint=0`, `33/33` Vitest tests passed). Waiting for the deep Ollama installation & blob-storage check (`task-470`) to complete.
