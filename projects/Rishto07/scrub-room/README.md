@@ -19,15 +19,26 @@ IMPORT → DETECT → REVIEW → REDACT → VALIDATE → EXPORT
 
 AOSSIE's incubator README prefers SvelteKit static adapter as a non-binding preference. **ScrubRoom** uses **React 19 + strict TypeScript + Vite + Tailwind CSS v4** to leverage accessible React testing tooling (`vitest`, `jsdom`, `@axe-core/playwright`), rapid contributor familiarity, and zero-backend static builds (`base: './'` for GitHub Pages subdirectories).
 
+## Live Demo
+
+- **GitHub Pages (CI-deployed mirror):** https://rishto07.github.io/scrub-room/
+- **Standalone deployment mirror:** https://github.com/Rishto07/scrub-room
+
 ## Screenshots (Local Playwright Capture)
 
 - Desktop Import: `screenshots/desktop-import.png`
 - Desktop Review: `screenshots/desktop-review.png`
 - Desktop Export: `screenshots/desktop-export.png`
+- Desktop AI Panel: `screenshots/desktop-ai-panel.png`
+- Desktop Live xOllama: `screenshots/desktop-xollama-live.png`
+- Desktop Live OCR: `screenshots/desktop-ocr-live.png`
+- Desktop Live Browser NER: `screenshots/desktop-ner-live-fixed.png`
+- Desktop Live Browser LLM: `screenshots/desktop-llm-live.png`
+- Desktop Screenshots Workspace: `screenshots/desktop-screenshots.png`
 - Mobile Import: `screenshots/mobile-import.png`
 - Mobile Review: `screenshots/mobile-review.png`
-
-*Demo video and live GitHub Pages deployment are pending Phase 05 / submission approval — not fabricated here.*
+- Mobile AI Panel: `screenshots/mobile-ai-panel.png`
+- Mobile Screenshots Workspace: `screenshots/mobile-screenshots.png`
 
 ## Run Locally
 
@@ -44,4 +55,4 @@ npm run test:e2e     # Playwright desktop + mobile + axe + offline tests
 ## License & Submission Status
 
 - Licensed under **GPL-3.0-only** to match `AOSSIE-Org/Incubator-ProgressiveWebApps`.
-- **Pending before upstream PR:** Signed `CAA.md` (must be signed manually by the human contributor), full exported `prompts/` transcript sequence, demo video, and optional folder-name confirmation (`ScrubRoom` vs lowercase `scrub-room`).
+- **Submission status:** Signed `CAA.md` (`Rishto07`, `2026-12-23`), 39 redacted chronological `prompts/` files, lowercase project directory (`projects/Rishto07/scrub-room/`), and live GitHub Pages deployment are complete. Demo video attachment and maintainer review of draft PR #1 are pending.
