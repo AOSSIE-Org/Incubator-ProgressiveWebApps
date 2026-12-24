@@ -75,6 +75,27 @@ project done: run it, run its tests, check every feature the README claims, hand
 edge cases, and make sure the README is accurate. Tell the contributor honestly what is
 unfinished.
 
+## Project standards
+
+Build to AOSSIE's project requirements from the first session, not at the end:
+https://github.com/AOSSIE-Org/Info/blob/main/ProjectRequirements.md. Items marked "Mature
+only" do not apply here. The `aossie-project-standards` skill explains how to meet the others, and
+`aossie-project-check` records them in `ProjectStatus.md` in the project's folder. Above all:
+
+- Every feature comes with tests that fail when the code is wrong. One documented command runs them
+  all, and coverage reaches 90% before the project is called finished.
+- Values someone may want to change live in configuration, not scattered in the code.
+- Builds and runs give no warnings. Fix the cause instead of silencing it.
+- The logo, icons, colors and typography are in the project's `brand/` folder, described in
+  `brand/Brand.md`; the code uses those values.
+- Pages have real titles, descriptions and link previews, a favicon, and AOSSIE's logo in the footer.
+  Site URL and base path are configurable.
+- A peer audit goes in the project's `audit/` folder and security reviews in `security-reviews/`,
+  both inside the project's folder.
+
+To graduate into a repo of its own, a project must meet all Start and Release items that apply here:
+https://github.com/AOSSIE-Org/Info/blob/main/ProjectStatuses.md#mature
+
 ## Preferred tech stack
 
 - **TypeScript with Svelte** (SvelteKit with its static adapter).
