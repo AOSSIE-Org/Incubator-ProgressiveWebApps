@@ -1,0 +1,19 @@
+{
+  "name": "ScrubRoom",
+  "short_name": "ScrubRoom",
+  "description": "Local-first privacy workspace for sanitising AI development transcripts and exporting AOSSIE prompts/ archives.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fafaf8",
+  "theme_color": "#141413",
+  "categories": ["developer tools", "privacy", "utilities"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

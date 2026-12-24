@@ -1,0 +1,1 @@
+Cancel task-470 and stop searching for ollama.exe. Ollama is not installed on my PC—xollama is installed instead. Check xollama (whether it exposes an Ollama-compatible local API on 127.0.0.1:11434 and uses C:\Users\<user>\.ollama\models), update the docs/validation plan accordingly, and continue Phase 07.

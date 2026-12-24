@@ -1,0 +1,1 @@
+Running Playwright E2E, axe-core WCAG 2A/2AA accessibility checks, XSS neutralization, zero-network verification, and desktop/mobile screenshot capture. Desktop Chromium has already passed; waiting for Mobile Chromium to complete.

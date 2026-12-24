@@ -1,0 +1,1 @@
+Live `xollama` (`phi4-mini:latest`) atomic prompt test passed (`11,637 ms`, exact verbatim span `"Priya Deshmukh"`, single category `"person"`). Waiting for the final Phase 08 `test` + `build` task (`task-529`) to finish.
