@@ -1,5 +1,0 @@
-# ReasonGraph
-> An open-source, browser-based editor for argument maps. Claims connect to supporting arguments, evidence, assumptions and objections.
-- [Workspace](./)
-- [Privacy](./privacy.html)
-- [Terms](./terms.html)
