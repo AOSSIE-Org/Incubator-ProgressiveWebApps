@@ -1,0 +1,178 @@
+import { z } from 'zod'
+export const ModelSettings = z.object({
+  provider: z.enum(['Ollama', 'Gemini', 'WebLLM']),
+  model: z.string().min(1),
+  endpoint: z.string(),
+  thinking: z.enum(['default', 'on', 'off']),
+  seconds: z.number().min(5).max(1800),
+})
+export type Settings = z.infer<typeof ModelSettings>
+export const defaults: Settings = {
+  provider: 'Ollama',
+  model: '',
+  endpoint: 'http://localhost:11434',
+  thinking: 'default',
+  seconds: 180,
+}
+type Options = {
+  paths?: string[]
+  settings: Settings
+  key: string
+  signal: AbortSignal
+  progress: (s: string) => void
+}
+type Reply = { text: string; input?: number; output?: number; loadMs?: number }
+export type Provider = {
+  models: (o: Options) => Promise<string[]>
+  generate: (o: Options, prompt: string) => Promise<Reply>
+}
+async function request(o: Options, path: string, body?: unknown) {
+  const cloud = o.settings.provider === 'Gemini'
+  if (cloud && !o.key) throw Error('Enter your Gemini API key.')
+  const url = new URL(cloud ? 'https://generativelanguage.googleapis.com/v1beta' : o.settings.endpoint)
+  if (
+    !cloud &&
+    (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+      !['http:', 'https:'].includes(url.protocol) ||
+      url.username ||
+      url.password)
+  )
+    throw Error('Use a loopback Ollama endpoint.')
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (cloud) headers['x-goog-api-key'] = o.key
+  const r = await fetch(url.origin + (cloud ? '/v1beta' : '') + path, {
+    headers,
+    method: body ? 'POST' : 'GET',
+    body: body ? JSON.stringify(body) : undefined,
+    signal: o.signal,
+    redirect: 'error',
+    credentials: 'omit',
+  }).catch(() => {
+    throw Error(
+      cloud
+        ? 'Check connectivity and Gemini availability.'
+        : 'Start Ollama and allow this origin in OLLAMA_ORIGINS. Check browser local network permission.',
+    )
+  })
+  if (!r.ok)
+    throw Error(
+      o.settings.provider + ' returned ' + r.status + '. Check model access, configuration and quota.',
+    )
+  return r.json()
+}
+const ollama: Provider = {
+  async models(o) {
+    return (await request(o, '/api/tags')).models.map((m: { name: string }) => m.name)
+  },
+  async generate(o, prompt) {
+    const { model, thinking } = o.settings
+    const r = await request(o, '/api/chat', {
+      model,
+      messages: [{ role: 'user', content: prompt }],
+      stream: false,
+      format: 'json',
+      ...(thinking === 'default' ? {} : { think: thinking === 'on' }),
+      options: { temperature: 0, num_ctx: 8192, num_predict: 1024 },
+    })
+    return {
+      text: r.message.content,
+      input: r.prompt_eval_count,
+      output: r.eval_count,
+      loadMs: r.load_duration / 1e6,
+    }
+  },
+}
+const gemini: Provider = {
+  async models(o) {
+    const r = await request(o, '/models?pageSize=1000')
+    return r.models
+      .filter(
+        (m: { name: string; supportedGenerationMethods: string[] }) =>
+          m.name.startsWith('models/gemini-') &&
+          m.supportedGenerationMethods?.includes('generateContent'),
+      )
+      .map((m: { name: string }) => m.name.slice(7))
+  },
+  async generate(o, prompt) {
+    const r = await request(o, '/models/' + encodeURIComponent(o.settings.model) + ':generateContent', {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 1024 },
+    })
+    return {
+      text: r.candidates?.[0]?.content?.parts?.[0]?.text || '',
+      input: r.usageMetadata?.promptTokenCount,
+      output: r.usageMetadata?.candidatesTokenCount,
+    }
+  },
+}
+let engine: import('@mlc-ai/web-llm').MLCEngine | undefined,
+  loaded = ''
+async function browserModels() {
+  if (!('gpu' in navigator)) throw Error('WebGPU is unavailable. Try a WebGPU browser or Ollama.')
+  const { default: webModule } = await import('@mlc-ai/web-llm?url')
+  return import(/* @vite-ignore */ webModule) as Promise<typeof import('@mlc-ai/web-llm')>
+}
+export const memory = new Map<string, number>()
+const web: Provider = {
+  async models() {
+    return (await browserModels()).prebuiltAppConfig.model_list
+      .filter((m) => /Instruct|Qwen3-|[Cc]hat/.test(m.model_id))
+      .map((m) => {
+        memory.set(m.model_id, m.vram_required_MB || 0)
+        return m.model_id
+      })
+  },
+  async generate(o, prompt) {
+    const lib = await browserModels(),
+      model = o.settings.model,
+      t = performance.now()
+    if (!lib.prebuiltAppConfig.model_list.some((m) => m.model_id === model))
+      throw Error('Choose a model from the WebLLM list.')
+    if (loaded !== model || !engine) {
+      await engine?.unload()
+      loaded = ''
+      engine = new lib.MLCEngine({ initProgressCallback: (p) => o.progress(p.text) })
+      await engine.reload(model, { context_window_size: 8192 })
+      loaded = model
+    }
+    o.signal.throwIfAborted()
+    const instance = engine,
+      stop = () => void instance.interruptGenerate()
+    const loadMs = performance.now() - t
+    o.signal.addEventListener('abort', stop, { once: true })
+    try {
+      o.progress('Generating locally')
+      const r = await instance.chat.completions.create({
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0,
+        max_tokens: 1024,
+        response_format: {
+          type: 'json_object',
+          schema: JSON.stringify({
+            type: 'object',
+            properties: {
+              reference: { type: 'string', enum: o.paths },
+              fact: { type: 'string', minLength: 1, maxLength: 220 },
+              interpretation: { type: 'string', maxLength: 180 },
+            },
+            required: ['reference', 'fact', 'interpretation'],
+            additionalProperties: false,
+          }),
+        },
+      })
+      return {
+        text: r.choices[0].message.content || '',
+        input: r.usage?.prompt_tokens,
+        output: r.usage?.completion_tokens,
+        loadMs,
+      }
+    } finally {
+      o.signal.removeEventListener('abort', stop)
+    }
+  },
+}
+export const providers: Record<Settings['provider'], Provider> = {
+  Ollama: ollama,
+  Gemini: gemini,
+  WebLLM: web,
+}

@@ -1,0 +1,1 @@
+Added a visible ← Back to overview button above the graph. It returns directly from Configuration, other modules and files to the full repository map. Verified the Configuration flow on desktop and mobile. All 35 unit tests and 17 browser tests passed.
