@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="CharityLens AU logo">
+  <rect width="128" height="128" rx="28" fill="#0F4C5C" />
+  <circle cx="56" cy="56" r="30" fill="#FDF8F0" />
+  <circle cx="56" cy="56" r="21" stroke="#0F4C5C" stroke-width="4" />
+  <path d="M78 78L104 104" stroke="#E3B23C" stroke-width="11" stroke-linecap="round" />
+  <path d="M56 41L59.5 51.5L70.5 51.5L61.5 58L65 68.5L56 62L47 68.5L50.5 58L41.5 51.5L52.5 51.5Z" fill="#1F7A6B" />
+</svg>
