@@ -31,6 +31,10 @@ Start in **Overview**. Each card represents a module, including modules with a s
 2. Select **Dashboard** to see its immediate callers and dependencies. File cards show the original path below the label. The inspector has the full path and source links.
 3. Select an arrow for the individual references behind it. Long dashes indicate HTTP requests and short dashes indicate layout conventions. Select the module name to return to its files, or choose **← Back to overview** above the map to see all modules.
 
+Use the lower-left legend to decode arrow colours and patterns. Hover a card to trace its neighbours. A mixed arrow combines several kinds of reference. The canvas counts visible arrows, while the inspector counts the underlying references. Use **Modules** to search and sort groups or **Dependencies** to filter references by status and kind. **Overview** shows language shares by file count.
+
+**Explain with AI** stays at the top of the inspector as you scroll. It uses the selected context and requires an explicit request. Check the linked source before relying on an interpretation. On phones the inspector opens as a bottom sheet. Close it to use the whole canvas.
+
 Try this with the folder `tests/fixtures/next-app`. Dashboard calls `/api/chat`. The health handler stays disconnected because the fixture contains no detected caller.
 
 ### Supported conventions
@@ -61,6 +65,16 @@ npm run preview
 ```
 
 Visit the preview online once, allow the service worker to finish installation, then use the browser’s Install command or Add to Home Screen where available. Save a project, disconnect and reload. Reopen it from Recent workspaces or import a new local ZIP. Development mode skips service-worker installation. Browser storage can be evicted. Keep a JSON backup in a safe place.
+
+### Ask RepoAtlas
+
+Choose **Explain with AI** on a repository, module, file or arrow. Use the gear to select a model. Generate an overview or enter a question such as “How does searching notes work, from loading through rendering?” Shift+Enter adds a line. Review **Exact request** before sharing code. Gemini needs a second confirmation. Opening the panel only prepares context.
+
+Use **Highlight on graph** to see cited files and the parser links between them. Step through the answer or select a citation to check the original lines. **Exit flow** returns to the normal map. On phones use **Answer** and **Map** to switch views.
+
+Ask **What could break?** on a specific file to see dependent paths. Choose **Find a contribution** to set an experience level and area of interest before sending. Suggestions need review. Follow-ups use the latest turn in the same scope. **New conversation** clears the thread. Explicit workspace saves may retain the answer cache.
+
+[Read the live Qwen comparison](docs/assistant-study.md) · [Desktop](docs/ai-desktop.png) · [Highlighted files](docs/ai-flow.png) · [Mobile](docs/ai-mobile.png)
 
 ### Model setup
 
@@ -108,6 +122,8 @@ To repeat the public Next.js checks, run `node --import tsx scripts/next-fixture
 ## App screenshots
 
 Captured from the running app with Chromium. Mobile images use a 390 × 844 viewport.
+
+Compare the earlier [welcome page](docs/before/welcome.png), [desktop map](docs/before/map.png) and [mobile inspector](docs/before/mobile-map.png) with the images below. See also the [light theme](docs/light-map.png) and [Commerce overview](docs/commerce.png).
 
 ![Welcome and repository import](docs/welcome.png)
 ![Desktop dependency map and explorer](docs/map.png)

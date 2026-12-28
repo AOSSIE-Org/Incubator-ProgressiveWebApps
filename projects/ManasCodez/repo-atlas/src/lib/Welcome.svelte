@@ -5,7 +5,7 @@
     ArrowRight,
     GitBranch,
     ShieldCheck,
-    Network,
+    Sparkles,
     ChevronRight,
     History,
     FileUp,
@@ -14,6 +14,12 @@
     BookOpen,
     Ellipsis,
   } from '@lucide/svelte'
+  import { sample } from './example'
+  const imports = [
+    ...(sample.find((x) => x.path === 'src/main.ts')?.text || '').matchAll(/from '\.\/([^']+)'/g),
+  ]
+    .map((m) => m[1])
+    .filter((p) => sample.some((f) => f.path === 'src/' + p + '.ts'))
   import Terrain from './Terrain.svelte'
   import type { Snippet } from 'svelte'
   import type { Workspace } from './storage'
@@ -65,7 +71,7 @@
   <main>
     <h1>Understand any codebase.<br /><span class="accent">Find your first contribution.</span></h1>
     <p class="sub">
-      Map a repository, trace dependencies and explore the source behind every connection.
+      Trace dependencies, inspect source and explore a repository with optional AI explanations.
     </p>
     <div class="box import stack">
       <form
@@ -85,12 +91,14 @@
           />
           <button class="primary" disabled={!online}>Analyse repository <ArrowRight size={17} /></button>
         </div>
-        {#if url}<input
-            class="mt-2 w-full"
-            aria-label="Branch"
-            placeholder="Branch (optional)"
-            bind:value={branch}
-          />{/if}
+        {#if url}<details open={!!branch}>
+            <summary>Branch options</summary><input
+              class="mt-2 w-full"
+              aria-label="Branch"
+              placeholder="Branch (optional)"
+              bind:value={branch}
+            />
+          </details>{/if}
       </form>
       <div class="divider">or import locally</div>
       <div class="local">
@@ -119,15 +127,44 @@
       <a data-sveltekit-reload href="./privacy.html">Privacy details</a>
     </div>
     <button class="sample item box" onclick={example}>
-      <span class="symbol"><Network size={23} /></span><span>
-        <b>Explore an example</b><small>Pocket Notes · TypeScript · 10 files</small>
+      <svg
+        class="sampleGraph"
+        width="88"
+        height="52"
+        viewBox="0 0 88 52"
+        role="img"
+        aria-label={'main.ts imports ' + imports.join(', ')}
+      >
+        {#each imports as file, i}
+          <path
+            d={'M19 26 H39 V' + (8 + i * 18) + ' H63'}
+            stroke="currentColor"
+            stroke-width="1.5"
+            fill="none"
+          />
+          <rect
+            x="61"
+            y={3 + i * 18}
+            width="22"
+            height="10"
+            rx="3"
+            fill={['#60a5fa', '#b59aff', '#facc15'][i]}
+          >
+            <title>{file}</title>
+          </rect>
+        {/each}
+        <rect x="3" y="19" width="23" height="14" rx="4" fill="currentColor" />
+      </svg><span>
+        <b>Explore an example</b><small>Pocket Notes · TypeScript · {sample.length} files</small>
       </span><span class="push accent row">Open example <ChevronRight size={17} /></span>
     </button>
+    <div class="aiNote"><Sparkles size={14} /> AI only receives source when you ask.</div>
     {#if recent.length}
       <h3 class="row"><History size={15} /> Recent workspaces</h3>
-      {#each recent as w}<div class="row">
+      {#each recent as w}<div class="row recent">
           <button class="grow justify-start" onclick={() => restore(w)}>
-            {w.name} <small>{new Date(w.updated).toLocaleDateString()}</small>
+            <span class="truncate" title={w.name}>{w.name}</span>
+            <small class="push">{new Date(w.updated).toLocaleDateString()}</small>
           </button><button title="Manage workspace" onclick={() => manage(w)}>
             <Ellipsis size={18} />
           </button>
@@ -166,7 +203,7 @@
   header,
   footer {
     padding: 0 5%;
-    height: 76px;
+    height: 62px;
     border-bottom: 1px solid var(--line);
     color: var(--muted);
   }
@@ -183,11 +220,11 @@
     width: min(706px, 92vw);
     margin: auto;
     position: relative;
-    padding: clamp(46px, 8vh, 100px) 0 58px;
+    padding: clamp(24px, 4vh, 68px) 0 28px;
   }
   h1 {
     text-align: center;
-    font-size: clamp(27px, 4.15vw, 52px);
+    font-size: clamp(27px, 3.85vw, 48px);
     letter-spacing: -0.052em;
     line-height: 1.14;
     font-weight: 655;
@@ -195,15 +232,15 @@
   .sub {
     font-size: 16px;
     max-width: 530px;
-    margin: 19px auto 34px;
+    margin: 14px auto 24px;
     text-align: center;
     text-wrap: balance;
   }
   .import {
     border-radius: 16px;
-    padding: 22px;
+    padding: 17px;
     box-shadow: 0 16px 48px #0001;
-    gap: 18px;
+    gap: 12px;
   }
   .entry {
     border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
@@ -257,7 +294,7 @@
     font-size: 13px;
   }
   .privacy {
-    margin: 15px auto 32px;
+    margin: 12px auto 20px;
     gap: 5px;
   }
   .privacy a {
@@ -266,7 +303,7 @@
     text-underline-offset: 3px;
   }
   .sample {
-    padding: 17px 20px;
+    padding: 10px 16px;
     gap: 15px;
     border-radius: 12px;
   }
@@ -274,11 +311,46 @@
     display: block;
     margin-top: 4px;
   }
-  .symbol {
-    background: color-mix(in srgb, var(--accent) 11%, transparent);
+  .sampleGraph {
     color: var(--accent);
-    padding: 11px;
-    border-radius: 9px;
+  }
+  .aiNote {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 14px;
+  }
+  .recent {
+    flex-wrap: nowrap;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-bottom: 6px;
+  }
+  .recent small {
+    flex: none;
+  }
+  summary {
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    margin-top: 10px;
+  }
+  .local button:hover,
+  .sample:hover {
+    border-color: var(--accent);
+    background: var(--soft);
+  }
+  @media (max-width: 640px) {
+    .sampleGraph {
+      width: 60px;
+    }
+    .aiNote {
+      font-size: 11px;
+    }
   }
   .sample .push {
     font-size: 13px;
@@ -288,7 +360,7 @@
     border-top: 1px solid var(--line);
     font-size: 13px;
     height: auto;
-    min-height: 68px;
+    min-height: 54px;
   }
   footer a[data-sveltekit-reload] {
     padding: 9px 11px;

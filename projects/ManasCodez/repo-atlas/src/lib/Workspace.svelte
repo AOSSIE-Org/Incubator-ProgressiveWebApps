@@ -3,7 +3,7 @@
   import {
     PanelLeft,
     Search,
-    FileCode,
+    GitBranch,
     Bookmark,
     Route,
     Compass,
@@ -17,7 +17,11 @@
     Plus,
     RefreshCw,
   } from '@lucide/svelte'
+  import Glyph from './Glyph.svelte'
+  let filter = $state('')
   import Canvas from './Map.svelte'
+  import Assistant from './Assistant.svelte'
+  import type { Settings } from './providers'
   import Inspector from './Inspector.svelte'
   import Source from './Source.svelte'
   import Dialog from './Dialog.svelte'
@@ -32,7 +36,10 @@
     light,
     tools,
     refresh,
-    ai,
+    settings,
+    online,
+    apiKey,
+    configure,
     download,
   }: {
     w: Workspace
@@ -42,10 +49,27 @@
     light: boolean
     tools: Snippet
     refresh: () => void
-    ai: (kind: string, files: Graph, task: string, open: (r: Ref) => void) => void
+    settings: Settings
+    online: boolean
+    apiKey: string
+    configure: () => void
     download: (d: ReturnType<Canvas['diagram']>) => void
   } = $props()
-  let canvas: Canvas
+  let canvas: Canvas, assistant: Assistant
+  let chatting = $state(false),
+    trace = $state.raw<Set<string>>()
+  function highlight(paths: string[]) {
+    if (paths.length && !trace) canvas.remember()
+    trace = paths.length ? new Set(paths) : undefined
+  }
+  let restore: (() => void) | undefined
+  function dismiss() {
+    restore?.()
+    restore = undefined
+    chatting = false
+    highlight([])
+  }
+
   let left = $state(true),
     right = $state(true),
     id = $state(''),
@@ -62,11 +86,18 @@
     steps = $derived(tour(graph)),
     results = $derived(search(graph, q)),
     suggestions = $derived(search(graph, w.task).slice(0, 10))
+  const matching = $derived(
+    graph.filter((f) =>
+      [f.label, f.group, f.path].join(' ').toLowerCase().includes(filter.trim().toLowerCase()),
+    ),
+  )
   let paths = $derived(impact(graph, root, depth))
   let marks = $derived(
-    panel === 'Impact'
-      ? new Map([...paths].map(([p, c]) => [p, c.length - 1]))
-      : new Map(panel === 'Contribute' ? suggestions.map((s) => [s.file.path, 1]) : []),
+    panel === 'Explorer' && filter.trim()
+      ? new Map(matching.map((f) => [f.path, 0]))
+      : panel === 'Impact'
+        ? new Map([...paths].map(([p, c]) => [p, c.length - 1]))
+        : new Map(panel === 'Contribute' ? suggestions.map((s) => [s.file.path, 1]) : []),
   )
   let completion = $derived(panel === 'Tour' ? w.done : w.planDone)
   const tabs = ['Explorer', 'Bookmarks', 'Tour', 'Contribute']
@@ -78,6 +109,7 @@
     )
   }
   function choose(p: string, list: Graph) {
+    if (chatting) dismiss()
     const file = list.find((f) => f.path === p)
     if (p) w.expanded = file ? [file.group, p] : [p]
     else w.expanded = []
@@ -122,12 +154,23 @@
                     ...steps,
                   ]),
                 )
-    ai(kind, candidates, kind === 'Contribution' ? w.task : '', open)
+    restore = canvas.restoreOnClose()
+    chatting = true
+    assistant.start(
+      kind,
+      kind === 'Architecture' ? [] : candidates,
+      kind === 'Contribution' ? w.task : '',
+      link?.refs || [],
+    )
   }
   function focusInput(input: HTMLInputElement) {
     tick().then(() => input.focus())
   }
   function keys(e: KeyboardEvent) {
+    if (chatting) {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) assistant.close()
+      return
+    }
     if (
       document.querySelector('dialog[open]') ||
       /INPUT|TEXTAREA|SELECT/.test((e.target as Element)?.tagName)
@@ -153,18 +196,24 @@
     const mq = matchMedia('(max-width: 960px)')
     function resize() {
       mobile = mq.matches
-      left = right = !mobile
+      left = !mobile && window.innerWidth > 1100
+      right = !mobile
     }
+    const tablet = matchMedia('(max-width:1100px)')
+    tablet.addEventListener('change', resize)
     resize()
     mq.addEventListener('change', resize)
-    return () => mq.removeEventListener('change', resize)
+    return () => {
+      tablet.removeEventListener('change', resize)
+      mq.removeEventListener('change', resize)
+    }
   })
 </script>
 
 <svelte:window onkeydown={keys} />
 {#snippet file(f: FileNode)}
   <button class={['item', { active: id === f.path }]} onclick={() => select(f.path)}>
-    <FileCode size={15} /><span class="filename" title={f.path}>
+    <Glyph file name={f.language} size={14} /><span class="filename" title={f.path}>
       {#if f.label !== f.path.split('/').pop()}{f.label}<br /><small>{f.path}</small>{:else}{f.path}{/if}
     </span>{f.warning ? ' ⚠' : ''}
   </button>
@@ -183,10 +232,16 @@
     >
       <PanelLeft size={18} />
     </button>
-    <strong title={w.name} class="truncate">{w.name}</strong><small class="desktop truncate">
-      {w.branch}
-      {w.commit.slice(0, 7)}
-    </small>
+    <strong title={w.name} class="truncate">
+      {#if w.name.includes('/')}<span class="desktop muted">
+          {w.name.split('/')[0]} /
+        </span>{w.name.slice(w.name.indexOf('/') + 1)}{:else}{w.name}{/if}
+    </strong>
+    {#if w.branch && w.branch !== w.commit}<small class="desktop branch" title={w.branch}>
+        <GitBranch size={13} /><span class="truncate">{w.branch}</span>
+      </small>{/if}{#if w.commit}<small class="desktop commit" title={w.commit}>
+        {w.commit.slice(0, 7)}
+      </small>{/if}
     <button
       title="Search workspace"
       class="push"
@@ -195,7 +250,7 @@
         q = ''
       }}
     >
-      <Search size={17} /><small class="desktop">⌘ K</small>
+      <Search size={17} /><small class="desktop">Search · ⌘ K</small>
     </button>
     <button title="Save workspace" onclick={save}>
       <Save size={17} /><small class="desktop">{status}</small>
@@ -206,6 +261,10 @@
     <button
       title="Toggle inspector"
       onclick={() => {
+        if (chatting) {
+          assistant.close()
+          return
+        }
         right = !right
         if (mobile) left = false
       }}
@@ -215,94 +274,109 @@
   </header>
   <div class="body">
     {#if left}
-      <aside>
-        <button class="item box mb-2" onclick={home}><Plus size={16} /> New repository</button>
-        {#each tabs as t, i}
-          {const Icon = $derived([FolderTree, Bookmark, Route, Compass][i])}
-          <button class={['item', { active: panel === t }]} onclick={() => switchPanel(t)}>
-            <Icon size={16} />{t === 'Tour' ? 'Guided tour' : t}
-          </button>
-        {/each}
-        <h3>{panel}</h3>
-        {#if panel === 'Explorer'}
-          <button class="item" onclick={refresh}>
-            <RefreshCw size={14} />{w.repo ? 'Refresh repository' : 'Reanalyse files'}
-          </button>
-          {#each new Set(graph.map((f) => f.group)) as group}
-            <details open={graph.length < 25}>
-              <summary>{group}</summary>{#each graph.filter((f) => f.group === group) as f}{@render file(
-                  f,
-                )}{/each}
-            </details>
+      <aside class="explorer">
+        <div class="scroller">
+          <button class="item box mb-2" onclick={home}><Plus size={16} /> New repository</button>
+          {#each tabs as t, i}
+            {const Icon = $derived([FolderTree, Bookmark, Route, Compass][i])}
+            <button class={['item', { active: panel === t }]} onclick={() => switchPanel(t)}>
+              <Icon size={16} />{t === 'Tour' ? 'Guided tour' : t}
+            </button>
           {/each}
-        {:else if panel === 'Bookmarks'}
-          {#each graph.filter((f) => w.bookmarks.includes(f.path)) as f}{@render file(f)}{:else}<p>
-              Bookmark a file from its inspector.
-            </p>{/each}
-        {:else if panel === 'Impact'}
-          <p>Potential impact of changes to {root}. Reachability alone cannot predict breakage.</p>
-          <label>Depth {depth}<input type="range" min="1" max="10" bind:value={depth} /></label>
-          {#each paths as [p, chain]}<button class="item" onclick={() => select(p)}>
-              {chain.length === 2 ? 'Direct' : 'Indirect'} · {graph.find((f) => f.path === p)
-                ?.category}<br />{chain.join(' → ')}
-            </button>{:else}<p>No known dependents</p>{/each}
-        {:else}
-          {#if panel === 'Contribute'}
+          <h3>{panel}</h3>
+          {#if panel === 'Explorer'}
+            <button class="item" onclick={refresh}>
+              <RefreshCw size={14} />{w.repo ? 'Refresh repository' : 'Reanalyse files'}
+            </button>
             <input
-              class="w-full"
-              placeholder="Add dark mode"
-              maxlength="500"
-              aria-label="Contribution goal"
-              bind:value={w.task}
-              oninput={() => (w.planDone = [])}
+              class="find"
+              type="search"
+              placeholder="Find files or modules…"
+              aria-label="Find files or modules"
+              bind:value={filter}
             />
-            <p>Inferred starting points. Check each reference before editing.</p>
-          {:else}<p>Follow the project from its documentation into code. Mark files as you go.</p>{/if}
-          {#each panel === 'Tour' ? steps.map( (file) => ({ file, line: 1, score: 0 }) ) : suggestions as s, i}
-            <div class="step">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={completion.includes(s.file.path)}
-                  onchange={() => {
-                    if (panel === 'Tour') w.done = toggle(w.done, s.file.path)
-                    else w.planDone = toggle(w.planDone, s.file.path)
-                  }}
-                />
-                {i + 1}. {s.file.category}
-              </label>
-              {@render file(s.file)}
-              <button
-                class="item"
-                onclick={() => open({ path: s.file.path, startLine: s.line, endLine: s.line })}
-              >
-                <small>
-                  {s.score === 1
-                    ? 'Adjacent import'
-                    : s.score
-                      ? 'Path, symbol or text match'
-                      : s.file.category === 'Entry'
-                        ? 'Trace initial imports'
-                        : s.file.category === 'Tests'
-                          ? 'Check expected behaviour'
-                          : s.file.category === 'Docs'
-                            ? 'Read project context'
-                            : 'Inspect ' + s.file.group} · L{s.line}
-                </small>
-              </button>
-            </div>
-          {:else}<p>Try a filename or symbol.</p>{/each}
-          <button
-            onclick={() => {
-              if (panel === 'Tour') w.done = []
-              else w.planDone = []
-            }}
-          >
-            Restart
-          </button><button onclick={() => explain(panel === 'Tour' ? 'Tour' : 'Contribution')}>
-            Ask AI
-          </button>
-        {/if}
+            {#each new Set(matching.map((f) => f.group)) as group}
+              {const members = $derived(matching.filter((f) => f.group === group))}
+              <details open={!!filter || graph.length < 25}>
+                <summary>
+                  <span class="tree">
+                    <Glyph name={group} size={15} />{group}<small class="push">{members.length}</small>
+                  </span>
+                </summary>
+                <div class="children">
+                  {#each members as f}{@render file(f)}{/each}
+                </div>
+              </details>
+            {:else}<p>No matching files</p>{/each}
+          {:else if panel === 'Bookmarks'}
+            {#each graph.filter((f) => w.bookmarks.includes(f.path)) as f}{@render file(f)}{:else}<p>
+                Bookmark a file from its inspector.
+              </p>{/each}
+          {:else if panel === 'Impact'}
+            <p>Potential impact of changes to {root}. Reachability alone cannot predict breakage.</p>
+            <label>Depth {depth}<input type="range" min="1" max="10" bind:value={depth} /></label>
+            {#each paths as [p, chain]}<button class="item" onclick={() => select(p)}>
+                {chain.length === 2 ? 'Direct' : 'Indirect'} · {graph.find((f) => f.path === p)
+                  ?.category}<br />{chain.join(' → ')}
+              </button>{:else}<p>No known dependents</p>{/each}
+          {:else}
+            {#if panel === 'Contribute'}
+              <input
+                class="w-full"
+                placeholder="Add dark mode"
+                maxlength="500"
+                aria-label="Contribution goal"
+                bind:value={w.task}
+                oninput={() => (w.planDone = [])}
+              />
+              <p>Inferred starting points. Check each reference before editing.</p>
+            {:else}<p>Follow the project from its documentation into code. Mark files as you go.</p>{/if}
+            {#each panel === 'Tour' ? steps.map( (file) => ({ file, line: 1, score: 0 }) ) : suggestions as s, i}
+              <div class="step">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={completion.includes(s.file.path)}
+                    onchange={() => {
+                      if (panel === 'Tour') w.done = toggle(w.done, s.file.path)
+                      else w.planDone = toggle(w.planDone, s.file.path)
+                    }}
+                  />
+                  {i + 1}. {s.file.category}
+                </label>
+                {@render file(s.file)}
+                <button
+                  class="item"
+                  onclick={() => open({ path: s.file.path, startLine: s.line, endLine: s.line })}
+                >
+                  <small>
+                    {s.score === 1
+                      ? 'Adjacent import'
+                      : s.score
+                        ? 'Path, symbol or text match'
+                        : s.file.category === 'Entry'
+                          ? 'Trace initial imports'
+                          : s.file.category === 'Tests'
+                            ? 'Check expected behaviour'
+                            : s.file.category === 'Docs'
+                              ? 'Read project context'
+                              : 'Inspect ' + s.file.group} · L{s.line}
+                  </small>
+                </button>
+              </div>
+            {:else}<p>Try a filename or symbol.</p>{/each}
+            <button
+              onclick={() => {
+                if (panel === 'Tour') w.done = []
+                else w.planDone = []
+              }}
+            >
+              Restart
+            </button><button onclick={() => explain(panel === 'Tour' ? 'Tour' : 'Contribution')}>
+              Ask AI
+            </button>
+          {/if}
+        </div>
         <div class="tools row">{@render tools()}</div>
       </aside>
     {/if}
@@ -334,10 +408,12 @@
       <div class="grow min-h-0">
         <Canvas
           bind:this={canvas}
+          {trace}
           {graph}
           selected={id}
           {choose}
           inspect={(l) => {
+            if (chatting) dismiss()
             files = []
             id = ''
             right = true
@@ -353,24 +429,37 @@
         />
       </div>
     </main>
-    {#if right}<aside class="inspector">
-        <Inspector
-          {w}
-          {files}
-          {id}
-          {link}
-          {open}
-          {select}
-          close={() => (right = false)}
-          explore={() => {
-            root = id
-            switchPanel('Impact')
-          }}
-          {explain}
-          {moduleView}
-          bookmark={() => (w.bookmarks = toggle(w.bookmarks, id))}
-        />
+    {#if right}<aside class="inspector" hidden={chatting}>
+        {#key link || id}<Inspector
+            {w}
+            {files}
+            {id}
+            {link}
+            {open}
+            {select}
+            close={() => (right = false)}
+            explore={() => {
+              root = id
+              switchPanel('Impact')
+            }}
+            {explain}
+            {moduleView}
+            bookmark={() => (w.bookmarks = toggle(w.bookmarks, id))}
+          />
+        {/key}
       </aside>{/if}
+    <Assistant
+      bind:this={assistant}
+      {w}
+      {online}
+      {apiKey}
+      {settings}
+      {configure}
+      {highlight}
+      {open}
+      {dismiss}
+      {chatting}
+    />
   </div>
 </div>
 {#if source}<Source
@@ -420,7 +509,7 @@
     white-space: nowrap;
   }
   header {
-    padding: 8px 16px;
+    padding: 6px 12px;
     border-bottom: 1px solid var(--line);
     background: var(--panel);
     flex-wrap: nowrap;
@@ -461,7 +550,7 @@
   }
   aside {
     background: var(--panel);
-    width: 250px;
+    width: 234px;
     min-width: 210px;
     max-width: 38vw;
     resize: horizontal;
@@ -472,9 +561,12 @@
     overflow-wrap: anywhere;
   }
   .inspector {
-    width: 325px;
+    padding: 0;
+    width: 328px;
+    min-width: min(304px, 100vw);
+    scroll-padding-top: 110px;
+    scrollbar-width: thin;
     border-left: 1px solid var(--line);
-    padding: 18px;
   }
   summary {
     cursor: pointer;
@@ -486,6 +578,76 @@
     margin-top: 14px;
     padding-top: 12px;
     border-top: 1px solid var(--line);
+  }
+  .branch {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--raised);
+    border-radius: 6px;
+    padding: 4px 7px;
+  }
+  .commit {
+    background: var(--raised);
+    border-radius: 5px;
+    padding: 4px 7px;
+    font-family: monospace;
+  }
+  .explorer {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .scroller {
+    overflow: auto;
+    flex: 1;
+    padding: 13px 10px;
+    scrollbar-width: thin;
+  }
+  .explorer .item {
+    padding: 8px;
+    font-size: 13px;
+    min-height: 32px;
+  }
+  .explorer .active {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  .children {
+    border-left: 1px solid var(--line);
+    padding-left: 5px;
+    margin-left: 12px;
+  }
+  .children .item {
+    font-size: 12px;
+    font-weight: 450;
+  }
+  .tree {
+    display: inline-flex;
+    width: calc(100% - 18px);
+    gap: 7px;
+    align-items: center;
+    vertical-align: middle;
+    color: var(--ink);
+    font-weight: 530;
+  }
+  .find {
+    width: 100%;
+    font-size: 12px;
+    background: var(--bg);
+    margin: 5px 0 10px;
+  }
+  .tools {
+    border-top: 1px solid var(--line);
+    padding: 7px;
+    margin: 0;
+    gap: 2px;
+  }
+  @media (max-width: 1150px) {
+    header .branch,
+    header .commit {
+      display: none;
+    }
   }
   @media (max-width: 960px) {
     aside {

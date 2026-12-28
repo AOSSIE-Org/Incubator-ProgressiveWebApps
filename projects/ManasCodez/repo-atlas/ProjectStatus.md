@@ -1,6 +1,6 @@
 # RepoAtlas status
 
-Work in progress · 2026-12-27. Self-assessment, not an independent AOSSIE review.
+Work in progress · 2026-12-28. Self-assessment, not an independent AOSSIE review.
 
 | Check | Evidence |
 | --- | --- |
@@ -15,6 +15,6 @@ See [evaluation](docs/evaluation.md) and [limitations](docs/limitations.md). No 
 
 ## Verified runs
 
-- Final Pages-style build and test run with BASE_PATH=/repo-atlas and a synthetic SITE_URL passed 38 Vitest tests and 19 Playwright tests. Svelte diagnostics reported no errors or warnings.
-- V8 measured 96.32% lines, 95.84% statements, 94.53% branches and 95.41% functions for the TypeScript core. The unit command enforces 90% for each metric. This excludes Svelte UI files.
-- The separate live browser suite passed three tests covering GitHub (including Shudh-India) and loopback Ollama. One additional WebLLM test passed online and offline. See docs/evaluation.md for the model and device.
+- Final Pages-style build and test run with BASE_PATH=/repo-atlas and a synthetic SITE_URL passed 49 Vitest tests and 28 Playwright tests. Svelte diagnostics reported no errors or warnings.
+- V8 measured 96.15% lines, 95.69% statements, 94.75% branches and 95.65% functions for the TypeScript core. The unit command enforces 90% for each metric. This excludes Svelte UI files.
+- The separate live browser suite passed four tests covering GitHub (including Shudh-India and Commerce) and loopback Ollama. The WebLLM test passed online and offline. See docs/evaluation.md for the model and device.

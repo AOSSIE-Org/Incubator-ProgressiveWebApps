@@ -19,12 +19,14 @@ test('WebLLM online and offline inference with a fresh workspace', async ({ page
     await page.getByText('Explore an example').click()
     await page.locator('aside').first().getByText('src/state/theme.ts').click()
     await page.getByText('Explain with AI').click()
+    await page.getByTitle('AI settings').click()
     await page.getByLabel('Provider', { exact: true }).selectOption('WebLLM')
     await page.getByText('Test & list models').click()
     await page
       .getByLabel('Available models')
       .selectOption(process.env.WEB_MODEL || 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC')
     await page.getByLabel('Timeout (seconds)').fill('300')
+    await page.getByText('Use settings for this session').click()
     await page.getByText('Generate locally').click()
     await expect(
       page.getByText('AI interpretation', { exact: false }).or(page.getByRole('alert')),

@@ -22,7 +22,7 @@ function penalty([a, b]: Segment, [c, d]: Segment) {
   const x = overlaps(a.x, b.x, c.x, d.x),
     y = overlaps(a.y, b.y, c.y, d.y)
   if (x < 0 || y < 0) return 0
-  if (x + y > 0) return 32 + (x + y) * 1.5
+  if (x + y > 0) return 65 + (x + y) * 2.1
   return 14
 }
 // Try both axes, including return lanes outside the bounding boxes. Port choice
@@ -30,7 +30,7 @@ function penalty([a, b]: Segment, [c, d]: Segment) {
 export function routes(links: { source: string; target: string }[], positions: Positions, w = W, h = H) {
   const boxes = Object.values(positions)
   const taken: Segment[] = []
-  return links.map(({ source, target }) => {
+  const paths = links.map(({ source, target }) => {
     const a = positions[source],
       b = positions[target]
     let best: Route | undefined,
@@ -82,7 +82,12 @@ export function routes(links: { source: string; target: string }[], positions: P
             point(u + width / 2, dst ? v + height : v),
           ])
         }
-        const lanes = [(x + u + width) / 2, x - 22, x + width + 22, u - 22, u + width + 22]
+        const mid = (x + u + width) / 2
+        const lanes = [mid, x - 24, x + width + 24, u - 24, u + width + 24]
+        if (Math.abs(x - u) > width + 65) lanes.push(mid - 19, mid + 19)
+        // A parallel lane outside both endpoints can separate a returning reference.
+        if (y !== v && Math.abs(x - u) < width)
+          lanes.push(Math.min(x, u) - 42, Math.max(x, u) + width + 42)
         for (const lane of new Set(lanes)) {
           if ((lane > x - 12 && lane < x + width + 12) || (lane > u - 12 && lane < u + width + 12))
             continue
@@ -102,8 +107,37 @@ export function routes(links: { source: string; target: string }[], positions: P
     const route = best!
     const lines = segments(route.points)
     if (taken.length < 180) taken.push(...lines)
-    const [p, q] = lines.sort(([a, b], [c, d]) => length(c, d) - length(a, b))[0]
-    return { ...route, labelX: (p.x + q.x) / 2, labelY: (p.y + q.y) / 2 }
+    return route
+  })
+  // Position badges after routing so a later path cannot cross an earlier count.
+  const labels: Point[] = []
+  return paths.map((route, index) => {
+    const spans = segments(route.points).sort(([a, b], [c, d]) => length(c, d) - length(a, b))
+    let best = Infinity,
+      labelX = 0,
+      labelY = 0
+    for (const [p, q] of spans) {
+      for (const t of [0.5, 0.32, 0.68, 0.2, 0.8]) {
+        const x = p.x + (q.x - p.x) * t,
+          y = p.y + (q.y - p.y) * t
+        const rect = { x: x - 17, y: y - 12 }
+        let cost = Math.abs(t - 0.5) * 10
+        if (Math.min(t, 1 - t) * length(p, q) < 20) cost += 40
+        if (labels.some((l) => Math.abs(l.x - x) < 38 && Math.abs(l.y - y) < 34)) cost += 200
+        if (boxes.some((b) => x > b.x - 18 && x < b.x + w + 18 && y > b.y - 12 && y < b.y + h + 12))
+          cost += 180
+        for (const line of taken) if (line[0] !== p && intersects(line, rect, 34, 24)) cost += 50
+        if (cost < best) {
+          best = cost
+          labelX = x
+          labelY = y
+        }
+        if (!best) break
+      }
+      if (!best) break
+    }
+    if (index < 200) labels.push({ x: labelX, y: labelY })
+    return { ...route, labelX, labelY }
   })
 }
 export function rounded(points: Point[]) {

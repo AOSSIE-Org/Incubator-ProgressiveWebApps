@@ -17,3 +17,7 @@ Use a WebGPU-capable browser with available GPU memory. Select WebLLM and list m
 ## Gemini
 
 Use your own key from Google AI Studio. The app uses the [model list](https://ai.google.dev/api/models) to filter for generateContent and the [generation endpoint](https://ai.google.dev/api/generate-content) with JSON MIME type. Discovery sends a header credential. Review the exact source and choose **Send request to Google** before generation. Usage may cost money. Check account limits and provider terms. Offline mode disables cloud requests. Switching providers never triggers generation.
+
+## Assistant controls
+
+Choose the gear inside RepoAtlas AI to list models or change settings. Local generation requires an explicit send. For Gemini, use Review, inspect the prompt and confirm Send request to Google. Set the context budget for Ollama or Gemini in the settings dialog. Gemini discovery can lower the budget to the provider's reported input limit. Ollama uses the configured budget as num_ctx. Defaults are 8,192 tokens and 180 seconds. The browser adapter uses a separate compact prompt. Streaming Ollama previews are provisional. Stop cancels the request and Retry prepares a fresh request for review.

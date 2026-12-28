@@ -4,6 +4,9 @@
   import { Sun, Moon, Cpu, BookOpen } from '@lucide/svelte'
   import Welcome from '../lib/Welcome.svelte'
   import WorkspaceUI from '../lib/Workspace.svelte'
+  import { defaults } from '../lib/providers'
+  let settings = $state({ ...defaults }),
+    key = $state('')
   import Models from '../lib/Models.svelte'
   import Dialog from '../lib/Dialog.svelte'
   import { db, fresh, migrate, type Workspace } from '../lib/storage'
@@ -327,7 +330,7 @@
   </button>
   {#if w}<button title="Guide" onclick={() => info('Help')}><BookOpen size={16} /></button>{/if}
 {/snippet}
-<Models bind:this={models} {w} {online} bind:provider />
+<Models bind:this={models} bind:settings bind:key {online} bind:provider />
 {#if !online}<div class="offline">Offline · local files available</div>{/if}
 {#if w}
   {#key w.id}
@@ -339,7 +342,10 @@
       save={() => info('Save workspace')}
       status={saveLabel}
       {refresh}
-      ai={(...args) => models.show(...args)}
+      {settings}
+      {online}
+      apiKey={key}
+      configure={() => models.show()}
       download={(d) => {
         diagram = d
         modal = 'Export'

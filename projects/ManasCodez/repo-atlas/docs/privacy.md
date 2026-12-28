@@ -7,3 +7,5 @@ Saving is explicit. Dexie keeps source, graph, bookmarks, positions, completed s
 Local Ollama requests go to loopback only. Browser inference downloads weights and model libraries from their configured hosts. Gemini discovery sends the key to Google in a request header. Generation requires a separate action with the request visible. Session keys never belong in a workspace. Review provider policies before use.
 
 Use the menu beside a recent workspace to delete it or clear all saved workspaces. Clear browser site data to discard model caches and the offline shell. Delete downloaded files separately. No analytics or remote account service is included.
+
+Opening the assistant prepares local excerpts in a worker. Common credential assignments and private key blocks are masked, with original line numbering retained. Review **Exact request** for embedded sensitive values, including in paths, questions and prior context. Masking is heuristic. The sidebar keeps up to 20 turns in memory. Clearing it leaves previously cached answers in the workspace. Delete the saved workspace to remove its persisted copy.

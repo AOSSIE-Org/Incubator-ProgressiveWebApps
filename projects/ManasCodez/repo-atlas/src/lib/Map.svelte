@@ -1,7 +1,9 @@
 <script lang="ts">
   import '@xyflow/svelte/dist/style.css'
-  import { SvelteFlow, MarkerType, type Node, type Edge } from '@xyflow/svelte'
+  import { SvelteFlow, MiniMap, MarkerType, type Node, type Edge } from '@xyflow/svelte'
   import {
+    Map as MapIcon,
+    ListTree,
     Plus,
     Minus,
     Maximize,
@@ -14,7 +16,9 @@
     MousePointer2,
   } from '@lucide/svelte'
 
-  import { untrack } from 'svelte'
+  import { untrack, setContext } from 'svelte'
+  import { relation, tone, strokes } from '../../brand/colors'
+  import Glyph from './Glyph.svelte'
   import Connection from './Connection.svelte'
   import { routes } from './routing'
   import Card from './Card.svelte'
@@ -23,6 +27,7 @@
   import { fit, W, H, type Positions, type Pair } from './layout'
   let {
     graph,
+    trace,
     selected,
     choose,
     inspect,
@@ -33,6 +38,7 @@
     light,
     sheet,
   }: {
+    trace?: Set<string>
     graph: Graph
     selected: string
     choose: (id: string, files: Graph) => void
@@ -78,8 +84,62 @@
     )
   })
   let overview = $derived(expanded.length === 0)
-  let view = $derived(project(visible, overview ? [] : expanded, external, missing))
-  let hover = $state<Link>()
+  let view = $derived(
+    trace
+      ? project(graph, [], false, false, trace)
+      : project(visible, overview ? [] : expanded, external, missing),
+  )
+  let hover = $state.raw<Link>()
+  let pointed = $state(''),
+    legend = $state(false),
+    mini = $state(false),
+    tipX = $state(0),
+    tipY = $state(0)
+  const neighbours = $derived.by(() => {
+    const marks = new Map<string, string>()
+    if (hover) {
+      marks.set(hover.source, 'near')
+      marks.set(hover.target, 'near')
+    } else if (pointed) {
+      marks.set(pointed, 'near')
+      for (const l of view.links) {
+        if (l.target === pointed) marks.set(l.source, 'incoming')
+        if (l.source === pointed) marks.set(l.target, 'outgoing')
+      }
+    }
+    return marks
+  })
+  setContext('trace', {
+    card: (id: string) => (neighbours.size ? neighbours.get(id) || 'dim' : ''),
+    edge: (id: string) => {
+      const l = view.links[+id.slice(1)]
+      if (!l || (!hover && !pointed)) return ''
+      return (hover ? hover === l : l.source === pointed || l.target === pointed) ? 'near' : 'dim'
+    },
+  })
+  let container: HTMLDivElement
+  function locate(event: PointerEvent) {
+    const b = container.getBoundingClientRect()
+    const x = event.clientX - b.left,
+      y = event.clientY - b.top
+    tipX = Math.max(6, Math.min(width - 236, x + 16))
+    tipY = y > height - 110 ? Math.max(0, y - 105) : y + 16
+  }
+  const cardNames = $derived(new Map(view.cards.map((c) => [c.id, c.name])))
+  const keyTypes = $derived(new Set(view.links.map((l) => relation(l.refs).key)))
+  let restored = false
+  let saved: typeof viewport | undefined
+  export function restoreOnClose() {
+    const initial = { ...viewport },
+      initialWidth = width
+    return () => {
+      saved = width === initialWidth && !trace ? undefined : initial
+      viewport = initial
+    }
+  }
+  export function remember() {
+    saved = { ...viewport }
+  }
   let first = true
   let active = $derived(
     view.cards.find((c) => c.id === selected || c.files.some((f) => f.path === selected))?.id,
@@ -91,8 +151,16 @@
         nodes.map((n) => n.position),
         width,
         height,
-        all ? 0.01 : 0.72,
+        all ? 0.01 : width < 450 ? 0.63 : 0.72,
       )
+  }
+  function activate(id: string) {
+    const card = view.cards.find((c) => c.id === id)
+    if (card?.files.length) choose(id, card.files)
+    else {
+      const link = view.links.find((l) => l.target === id)
+      if (link) inspect(link)
+    }
   }
   export function focus() {
     const n = nodes.find((n) => n.id === active)
@@ -126,6 +194,7 @@
   }
   $effect(() => {
     hover = undefined
+    pointed = ''
     const ids = view.cards.map((c) => c.id)
     if (!width || !height || !ids.length) {
       nodes = []
@@ -146,11 +215,16 @@
         performance.clearMarks('Map requested')
         first = false
       }
-      viewport = fit(
-        ids.map((id) => (Object.hasOwn(positions, id) ? positions[id] : data[id])),
-        width,
-        height,
-      )
+      viewport =
+        (!trace && saved) ||
+        fit(
+          ids.map((id) => (Object.hasOwn(positions, id) ? positions[id] : data[id])),
+          width,
+          height,
+          trace ? 0.18 : width < 450 ? 0.63 : 0.72,
+        )
+      restored = !trace && !!saved
+      if (!trace) saved = undefined
       worker.terminate()
     }
     worker.onerror = () => {
@@ -170,12 +244,22 @@
     return () => worker.terminate()
   })
   $effect(() => {
-    if (active && !busy && expanded.length > 1) {
-      untrack(focus)
+    if (!trace && active && !busy && expanded.length > 1) {
+      if (restored) {
+        restored = false
+        return
+      }
+      const p = Object.hasOwn(positions, active) ? positions[active] : calculated[active]
+      if (p)
+        viewport = {
+          zoom: 1,
+          x: width / 2 - p.x - W / 2,
+          y: (sheet ? height * 0.24 : height / 2) - p.y - H / 2,
+        }
     }
   })
   let level = $derived(viewport.zoom < 0.58 ? 0.5 : viewport.zoom < 1 ? 0.8 : 1)
-  $effect(() => {
+  const paths = $derived.by(() => {
     const points = Object.fromEntries(
       view.cards.map((c) => [
         c.id,
@@ -184,21 +268,27 @@
       ]),
     )
     const measured = untrack(() => nodes[0]?.measured)
-    const paths = routes(view.links, points, measured?.width || W, measured?.height || H)
+    return routes(view.links, points, measured?.width || W, measured?.height || H)
+  })
+  $effect(() => {
     const near = new Set<string>()
     edges = view.links.map((l, i) => {
-      const hit = l.source === active || l.target === active
+      const hit = trace
+        ? trace.has(l.source) && trace.has(l.target)
+        : l.source === active || l.target === active
       if (hit) {
         near.add(l.source)
         near.add(l.target)
       }
-      const color = hit ? 'var(--accent)' : '#647890'
+      const style = relation(l.refs)
+      const color = light ? 'color-mix(in srgb,' + style.color + ' 56%, black)' : style.color
+      const opacity = hit ? 1 : trace ? 0.2 : active ? 0.32 : 0.82
       return {
         id: 'e' + i,
         type: 'routed',
         sourceHandle: 'out-' + paths[i].start,
         targetHandle: 'in-' + paths[i].end,
-        data: paths[i],
+        data: { ...paths[i], color },
         source: l.source,
         target: l.target,
         markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
@@ -206,39 +296,41 @@
           'stroke:' +
           color +
           ';stroke-width:' +
-          (hit ? 2.4 : 1.5) +
-          (l.refs.every((e) => e.kind === 'convention')
-            ? ';stroke-dasharray:3 5'
-            : l.refs.every((e) => e.kind === 'http')
-              ? ';stroke-dasharray:9 4'
-              : ''),
-        interactionWidth: 24,
-        ariaLabel: l.source + ' depends on ' + l.target,
+          (hit ? 2.6 : 1.7) +
+          ';opacity:' +
+          opacity +
+          (style.dash ? ';stroke-dasharray:' + style.dash : ''),
+        interactionWidth: 26,
         domAttributes: {
-          title:
-            l.source +
-            ' → ' +
-            l.target +
-            ' · ' +
-            l.refs[0].kind +
-            (l.refs[0].kind === 'convention' ? ' · path evidence' : ' L' + l.refs[0].startLine),
+          onkeydown: (e: KeyboardEvent) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              inspect(l)
+            }
+          },
         },
+        ariaLabel: l.source + ' → ' + l.target + ' · ' + style.description + ' · ' + l.refs.length,
         ...(overview || l.refs.length > 1 ? { label: String(l.refs.length) } : {}),
       }
     })
     if (Object.keys(dragging).length) return
     nodes = view.cards.map((card) => {
       const rank = Math.min(...card.files.map((f) => marks.get(f.path) ?? Infinity))
-      const mark =
-        card.id === active
-          ? 'selected'
-          : near.has(card.id) || rank === 1
-            ? 'near'
-            : rank < Infinity
-              ? 'far'
-              : active
-                ? 'dim'
-                : ''
+      const mark = trace
+        ? trace.has(card.id)
+          ? 'found'
+          : 'dim'
+        : rank === 0
+          ? 'found'
+          : card.id === active
+            ? 'selected'
+            : near.has(card.id) || rank === 1
+              ? 'near'
+              : rank < Infinity
+                ? 'far'
+                : active
+                  ? 'dim'
+                  : ''
       const position = Object.hasOwn(positions, card.id)
         ? positions[card.id]
         : calculated[card.id] || { x: 0, y: 0 }
@@ -247,14 +339,28 @@
         type: 'card',
         position: { ...position },
         data: { card, zoom: level, mark },
+        domAttributes: {
+          onkeyup: (e: KeyboardEvent) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              activate(card.id)
+            }
+          },
+        },
         ariaLabel: card.name,
       }
     })
   })
 </script>
 
+<svelte:window
+  onpointermove={(e) => {
+    if (hover) locate(e)
+  }}
+/>
 <div
   class="map"
+  bind:this={container}
   bind:clientWidth={width}
   bind:clientHeight={height}
   style:background-position={viewport.x + 'px ' + viewport.y + 'px'}
@@ -273,15 +379,17 @@
       deleteKey={null}
       panOnScroll
       nodesDraggable={!pan}
-      onnodeclick={({ node }) => {
-        const c = view.cards.find((c) => c.id === node.id)!
-        if (c.files.length) choose(c.id, c.files)
-        else {
-          const l = view.links.find((l) => l.target === c.id)
-          if (l) inspect(l)
+      onnodeclick={({ node }) => activate(node.id)}
+      onnodepointerenter={({ node, event }) => {
+        if (event.pointerType !== 'touch') pointed = node.id
+      }}
+      onnodepointerleave={() => (pointed = '')}
+      onedgepointerenter={({ edge, event }) => {
+        if (event.pointerType !== 'touch') {
+          locate(event)
+          hover = view.links[+edge.id.slice(1)]
         }
       }}
-      onedgepointerenter={({ edge }) => (hover = view.links[+edge.id.slice(1)])}
       onedgepointerleave={() => (hover = undefined)}
       onedgeclick={({ edge }) => inspect(view.links[+edge.id.slice(1)])}
       onnodedrag={({ nodes: moved }) =>
@@ -290,12 +398,21 @@
         dragging = {}
         edit({ ...positions, ...Object.fromEntries(moved.map((n) => [n.id, n.position])) })
       }}
-    />
+    >
+      {#if mini && nodes.length > 14}<MiniMap
+          pannable
+          zoomable
+          position="bottom-right"
+          style="bottom:60px;width:150px;height:100px"
+        />{/if}
+    </SvelteFlow>
   {:else}<p class="empty">No matching files</p>{/if}
-  {#if hover}<div class="tip box">
-      {hover.source} → {hover.target} · {hover.refs[0].kind} · {hover.refs[0].path}
-      {hover.refs[0].kind === 'convention' ? '· path evidence' : 'L' + hover.refs[0].startLine} · Click for
-      evidence
+  {#if hover}<div class="tip box" style:left={tipX + 'px'} style:top={tipY + 'px'}>
+      <strong>{cardNames.get(hover.source)} → {cardNames.get(hover.target)}</strong>
+      <small>
+        {relation(hover.refs).description} · {hover.refs.length}
+        {hover.refs.length === 1 ? 'reference' : 'references'}
+      </small>
     </div>{/if}
   <div class="bar top box">
     <button
@@ -388,7 +505,49 @@
         Clear filters
       </button>
     </div>{/if}
+  {#if legend}<section class="legend box" aria-label="Graph legend">
+      <strong>Graph legend</strong>
+      <p>
+        A → B means A depends on B. Numbers count references. Navigation links are excluded from impact
+        and cycles.
+      </p>
+      {#each keyTypes as k}
+        {const style = $derived(strokes[k] || strokes.import)}
+        <div class="row">
+          <svg width="32" height="12" aria-hidden="true">
+            <path
+              d="M0 6H30"
+              stroke={tone(style[0])}
+              stroke-width="2"
+              stroke-dasharray={style[1] || 'none'}
+            />
+          </svg>{k === 'mixed' ? 'Mixed references' : k}
+        </div>
+      {/each}
+      <p>
+        Hover a card for dashed incoming and solid outgoing outlines. Dashed cards are adjacent files or
+        external and missing targets.
+      </p>
+      {#each new Set(view.cards.map( (c) => (overview ? c.name : c.files[0]?.language || c.category) )) as name}
+        <div class="row"><Glyph {name} file={!overview} />{name}</div>
+      {/each}
+    </section>{/if}
   <div class="bar bottom box">
+    <button
+      title="Graph legend"
+      aria-expanded={legend}
+      class={{ active: legend }}
+      onclick={() => (legend = !legend)}
+    >
+      <ListTree size={16} />
+    </button>
+    {#if nodes.length > 14}<button
+        title="Toggle minimap"
+        aria-pressed={mini}
+        onclick={() => (mini = !mini)}
+      >
+        <MapIcon size={16} />
+      </button>{/if}
     <button title="Zoom out" onclick={() => zoom(0.8)}><Minus size={15} /></button><button
       title="Reset view"
       onclick={() => reset()}
@@ -409,9 +568,8 @@
 <style>
   .tip {
     position: absolute;
-    top: 66px;
-    left: 10%;
-    width: 80%;
+    width: min(230px, 92%);
+    box-shadow: var(--floating);
     border-radius: 8px;
     padding: 9px;
     pointer-events: none;
@@ -427,14 +585,61 @@
     overflow: hidden;
     background: radial-gradient(var(--grid) 1px, transparent 1px) 0 0/19px 19px;
   }
+  .map :global(.svelte-flow__edge:focus-visible .svelte-flow__edge-path) {
+    stroke-width: 3 !important;
+  }
   .map :global(.svelte-flow) {
     background: transparent;
     --xy-background-color: transparent;
     --xy-handle-background-color: #8a9bae;
   }
-  .map :global(.svelte-flow__edge:hover path) {
-    stroke: var(--accent) !important;
+  .tip strong,
+  .tip small {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
+  .legend {
+    position: absolute;
+    z-index: 6;
+    left: 16px;
+    bottom: 78px;
+    width: min(265px, 90%);
+    border-radius: var(--corner);
+    box-shadow: var(--floating);
+    overflow: auto;
+    max-height: calc(100% - 100px);
+    padding: 16px;
+    font-size: 12px;
+  }
+  .legend .row {
+    padding: 4px 0;
+  }
+  .legend p {
+    margin: 10px 0;
+  }
+  .map {
+    container-type: inline-size;
+  }
+  @container (max-width:450px) {
+    .count {
+      bottom: 6px;
+      right: 10px;
+      font-size: 11px;
+    }
+    .bottom {
+      bottom: 32px;
+      left: 10px;
+    }
+    .bar button {
+      padding: 7px;
+    }
+    .top select {
+      width: 100px;
+    }
+  }
+
   .bar,
   .filters,
   .count,

@@ -183,3 +183,43 @@ it('routes around intervening cards, including opposing edges and self loops', (
   expect(links[0].start).not.toBe(links[1].end)
   expect(rounded(links[2].points)).toContain('Q')
 })
+
+import { relation } from '../brand/colors'
+it('uses a distinct pattern for mixed references and marks unresolved targets', () => {
+  const refs = [
+    { kind: 'http', status: 'internal' },
+    { kind: 'import', status: 'internal' },
+  ]
+  expect(relation(refs)).toMatchObject({ key: 'mixed', description: 'http, import' })
+  expect(relation(refs).dash).not.toBe(relation(refs.slice(0, 1)).dash)
+  expect(relation([{ kind: 'import', status: 'unresolved' }]).key).toBe('unresolved')
+})
+it('moves a count away from a crossing at the midpoint', () => {
+  const paths = routes(
+    [
+      { source: 'a', target: 'b' },
+      { source: 'c', target: 'd' },
+    ],
+    { a: { x: 0, y: 200 }, b: { x: 600, y: 200 }, c: { x: 300, y: 0 }, d: { x: 300, y: 400 } },
+  )
+  expect(Math.abs(paths[0].labelX - paths[1].labelX)).toBeGreaterThan(18)
+  expect(Math.abs(paths[0].labelY - paths[1].labelY)).toBeGreaterThan(12)
+})
+
+it('anchors API workflow context to the selected App Router request and handler', () => {
+  const graph = fixture()
+  const page = graph.find((f) => f.label === 'Dashboard')!
+  const call = page.edges.find((e) => e.kind === 'http' && e.target?.endsWith('api/chat/route.js'))!
+  expect(call).toBeDefined()
+  const r = context(
+    graph,
+    [page, graph.find((f) => f.path === call.target)!],
+    'Relationship',
+    'Trace the chat request',
+    { links: [call] },
+  )
+  expect(r.excerpts[0].path).toBe(page.path)
+  expect(r.registry.has(call.target!)).toBe(true)
+  expect(r.prompt).toContain('/api/chat?filter=new')
+  expect(r.prompt).toContain('http → ' + call.target)
+})

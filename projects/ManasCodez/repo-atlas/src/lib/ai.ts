@@ -1,6 +1,7 @@
-import { overview } from './frameworks'
+import { context } from './retrieval'
+export { context }
 import { z } from 'zod'
-import type { Graph } from './analyze'
+import type { Ref } from './analyze'
 import type { Settings } from './providers'
 export const instructions = `You explain source-code architecture using only the supplied
 repository context.
@@ -30,6 +31,8 @@ export const SourceCitation = z.object({
 })
 const Item = SourceCitation.extend({
   fact: z.string().trim().min(1).max(1000),
+  title: z.string().max(140).optional(),
+  status: z.enum(['observed', 'inferred', 'suggestion', 'limitation']).optional(),
   interpretation: z.string().max(1000).optional(),
 })
 const schema = z.object({ items: z.array(Item).min(1).max(6) })
@@ -39,68 +42,6 @@ export const FileExplanation = schema,
   ContributionPlan = schema,
   GuidedTour = schema,
   RelationshipExplanation = schema
-export function context(graph: Graph, selected: Graph, kind: string, task: string) {
-  const summary = overview(graph)
-  const facts = JSON.stringify({
-    frameworks: summary.frameworks,
-    modules: [...new Set(graph.map((f) => f.group))].slice(0, 16).map((m) => m.slice(0, 32)),
-    entryPoints: summary.entries.length,
-    routeHandlers: summary.endpoints.length,
-    resolved: summary.resolved.length,
-    unresolved: summary.unresolved.length,
-    cycleGroups: summary.cycles.length,
-  })
-  const paths = new Set(selected.slice(0, 3).flatMap((f) => f.edges.map((e) => e.target)))
-  const candidates = Array.from(
-    new Set([
-      ...selected.slice(0, 4),
-      ...graph.filter((f) => paths.has(f.path) || /readme.md|package.json/i.test(f.path)),
-      ...selected,
-    ]),
-  )
-  const excerpts: { path: string; rows: string[] }[] = []
-  const registry = new Map<string, { lines: number; symbols: string[] }>()
-  const size = (s: string) => new TextEncoder().encode(s).length
-  let prompt =
-    instructions +
-    '\nStatic analysis (repository data): ' +
-    facts +
-    '\nTask: ' +
-    kind +
-    ' explanation or ordered steps. Goal: ' +
-    task.slice(0, 180) +
-    '\nReturn {"items":[{"path":"exact path","startLine":1,"endLine":1,"fact":"what these lines show","interpretation":"why it matters"}]}. Use 1-6 items. No markdown. Only mention paths and symbol names in structured fields.\n'
-  for (const f of candidates.slice(0, 8)) {
-    const lines = f.text.split('\n').slice(0, 50)
-    const symbols = f.symbols.slice(0, 12).map((s) => s.name)
-    let snippet =
-      JSON.stringify({
-        path: f.path,
-        category: f.category,
-        module: f.group,
-        entry: f.entry,
-        route: f.route,
-        symbols,
-        relationships: f.edges
-          .slice(0, 6)
-          .map((e) => [e.kind, (e.target || e.spec).slice(0, 80), e.status]),
-      }) + '\n'
-    let n = 0
-    for (const l of lines) {
-      const next = n + 1 + ' ' + l.slice(0, 240) + '\n'
-      if (size(snippet + next) > 1400 || size(prompt + snippet + next) > 5900) break
-      snippet += next
-      n++
-    }
-    if (n) {
-      prompt += snippet
-      registry.set(f.path, { lines: n, symbols })
-      excerpts.push({ path: f.path, rows: lines.slice(0, n).map((l) => l.slice(0, 240)) })
-    }
-  }
-  if (!registry.size) throw Error('No usable source in this selection.')
-  return { prompt, registry, excerpts, facts, goal: kind + ' · ' + task.slice(0, 180) }
-}
 export function validate(text: string, registry: ReturnType<typeof context>['registry']) {
   let raw,
     repairs = 0
@@ -137,32 +78,60 @@ export function validate(text: string, registry: ReturnType<typeof context>['reg
       )
     })
   }
-  const items: z.infer<typeof Item>[] = []
+  const items: (z.infer<typeof Item> & { sources?: Ref[] })[] = []
+  const ids = new Map([...registry.values()].flatMap((f) => f.ranges.map((r) => [r.id, r] as const)))
   let rejected = 0,
     invented = 0
-  for (const entry of Array.isArray(raw?.items) ? raw.items.slice(0, 6) : []) {
-    const parsed = Item.safeParse(entry)
+  for (const entry of Array.isArray(raw?.items) ? raw.items.slice(0, 8) : []) {
+    let sources: Ref[] | undefined
+    if (
+      entry &&
+      typeof entry === 'object' &&
+      ['edge', 'node', 'edgeId', 'nodeId', 'graphEdges', 'graphNodes'].some((k) => k in entry)
+    ) {
+      rejected++
+      continue
+    }
+    if (entry?.evidenceIds !== undefined) {
+      const tags = z.array(z.string()).min(1).max(12).safeParse(entry.evidenceIds)
+      if (
+        !tags.success ||
+        tags.data.some((id) => !ids.has(id)) ||
+        ['path', 'startLine', 'endLine', 'symbol'].some((k) => k in entry)
+      ) {
+        rejected++
+        continue
+      }
+      sources = [...new Set(tags.data)].map((id) => ids.get(id)!)
+    }
+    const parsed = Item.safeParse({ ...entry, ...sources?.[0] })
     if (!parsed.success) {
       rejected++
       continue
     }
     const x = parsed.data,
       f = registry.get(x.path)
-    const unknown = !f || mentionsUnknownFile(x.fact + ' ' + (x.interpretation || ''))
+    const unknown = !f || mentionsUnknownFile([x.title, x.fact, x.interpretation].join(' '))
     if (unknown) invented++
     if (
       unknown ||
       !f ||
       x.startLine > x.endLine ||
-      x.endLine > f.lines ||
+      !f.ranges.some((r) => r.startLine <= x.startLine && r.endLine >= x.endLine) ||
+      /^\s*(?:<\w+\s|import\s.*from\s)/.test(x.fact) ||
+      (sources &&
+        /\b[A-Za-z_$][\w$]*\(\)/.test(x.fact) &&
+        [...x.fact.matchAll(/\b([A-Za-z_$][\w$]*)\(\)/g)].some(
+          (m) => !sources.some((s) => registry.get(s.path)?.symbols.includes(m[1])),
+        )) ||
       (x.symbol && !f.symbols.includes(x.symbol))
     ) {
       rejected++
       continue
     }
-    items.push(x)
+    items.push(sources ? { ...x, sources } : x)
   }
-  return { items, rejected, invented, repairs, structured: schema.safeParse(raw).success }
+  return { items, rejected, invented, repairs, structured: !!items.length && !rejected }
 }
 export async function cacheKey(prompt: string, settings: Settings, version: string) {
   const bytes = new TextEncoder().encode(JSON.stringify([1, prompt, settings, version]))
@@ -178,22 +147,30 @@ export function browserRequest(source: ReturnType<typeof context>) {
     instructions +
     '\nStatic analysis (repository data): ' +
     source.facts +
+    '\nPrevious context: ' +
+    source.history +
     '\nTask: ' +
     source.goal +
+    ' ' +
+    source.guidance +
     '\n'
   let index = 0
-  for (const { path, rows } of source.excerpts) {
+  for (const { path, rows, startLine } of source.excerpts) {
     for (let i = 0; i < rows.length; i += 6) {
       const id = 'S' + (index + 1)
       const block = '\n' + id + ' ' + path + '\n' + rows.slice(i, i + 6).join('\n') + '\n'
       if (new TextEncoder().encode(prompt + block).length > 5600) break
       index++
-      references[id] = { path, startLine: i + 1, endLine: Math.min(i + 6, rows.length) }
+      references[id] = {
+        path,
+        startLine: startLine + i,
+        endLine: startLine - 1 + Math.min(i + 6, rows.length),
+      }
       prompt += block
     }
   }
   prompt +=
-    'Pick one relevant excerpt. Give its ID in reference, one short factual sentence in fact, and a short explanation in interpretation. Return only a JSON object.'
+    'Pick one relevant excerpt. Give its ID in reference, explain behavior in fact and an actionable check in interpretation. Do not repeat a tag or import. Return only a JSON object.'
   return { prompt, references }
 }
 export function fromExcerpt(text: string, refs: ReturnType<typeof browserRequest>['references']) {

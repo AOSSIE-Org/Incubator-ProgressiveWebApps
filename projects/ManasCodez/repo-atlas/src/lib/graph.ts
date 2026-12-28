@@ -59,7 +59,13 @@ export function tour(graph: Graph) {
 }
 export type Card = { id: string; name: string; category: string; files: Graph; neighbour?: boolean }
 export type Link = { source: string; target: string; refs: Edge[] }
-export function project(graph: Graph, expanded: string[], external = false, unresolved = false) {
+export function project(
+  graph: Graph,
+  expanded: string[],
+  external = false,
+  unresolved = false,
+  trace?: Set<string>,
+) {
   const cards = new Map<string, Card>(),
     ids = new Map<string, string>(),
     links = new Map<string, Link>()
@@ -86,18 +92,28 @@ export function project(graph: Graph, expanded: string[], external = false, unre
       .slice(0, 12)
       .map((f) => f.path),
   )
-  const visible = graph.filter((f) =>
-    adjacent ? adjacent.has(f.path) : !group || f.group === group || context.has(f.path),
-  )
+  const visible = trace
+    ? graph
+        .filter(
+          (f) =>
+            trace.has(f.path) ||
+            f.edges.some((e) => e.target && trace.has(e.target)) ||
+            f.incoming.some((e) => trace.has(e.path)),
+        )
+        .sort((a, b) => Number(trace.has(b.path)) - Number(trace.has(a.path)))
+        .slice(0, trace.size + 6)
+    : graph.filter((f) =>
+        adjacent ? adjacent.has(f.path) : !group || f.group === group || context.has(f.path),
+      )
   for (const f of visible) {
-    const id = group ? f.path : f.group
+    const id = trace || group ? f.path : f.group
     if (!cards.has(id))
       cards.set(id, {
         id,
-        name: group ? f.label : f.group,
-        category: group ? f.category : 'Module',
+        name: trace || group ? f.label : f.group,
+        category: trace || group ? f.category : 'Module',
         files: [],
-        neighbour: context.has(f.path),
+        neighbour: trace ? !trace.has(f.path) : context.has(f.path),
       })
     cards.get(id)!.files.push(f)
     ids.set(f.path, id)

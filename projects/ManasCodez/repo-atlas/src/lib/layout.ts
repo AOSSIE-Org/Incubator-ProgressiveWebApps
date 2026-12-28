@@ -1,7 +1,7 @@
 export type Point = { x: number; y: number }
 export type Positions = Record<string, Point>
-export const W = 190,
-  H = 76
+export const W = 202,
+  H = 88
 export type Pair = [number, number]
 export function components(n: number, pairs: Pair[]) {
   const adj = Array.from({ length: n }, () => [] as number[])
@@ -47,7 +47,7 @@ export function bounds(points: Point[]) {
 }
 export function fit(points: Point[], w: number, h: number, min = 0.72) {
   const b = bounds(points)
-  const zoom = Math.max(min, Math.min(1.12, (w - 50) / b.width, (h - 140) / b.height))
+  const zoom = Math.max(min, Math.min(1.12, (w - 74) / b.width, (h - 140) / b.height))
   return { zoom, x: w / 2 - (b.left + b.width / 2) * zoom, y: h / 2 - (b.top + b.height / 2) * zoom }
 }
 const side = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
@@ -65,12 +65,21 @@ export function score(ps: Point[], pairs: Pair[], w: number, h: number, clusters
       if (x < W && y < H) return Infinity
       if (clusters[i] === clusters[j]) cost += (x + y) / (ps.length * 5000)
     }
-  // Dense graphs need corridors between cards. Penalize a direct line
-  // through another module even when a detour is available.
+  // Prefer forward flow while keeping independent files at the perimeter.
+  const connected = new Set(pairs.flat())
+  if (connected.size)
+    for (const [i, p] of ps.entries()) {
+      if (!connected.has(i)) {
+        cost += Math.max(0, 1 - (p.y - b.top + H) / b.height) * 0.23
+      }
+    }
+  // Reward direct neighbours and penalize long diagonals through crowded gaps.
   const sample = pairs.slice(0, 100)
   for (const [i, j] of sample) {
     const a = ps[i],
       b = ps[j]
+    if (b.y < a.y - 10 || (Math.abs(b.y - a.y) <= 10 && b.x < a.x)) cost += 0.35
+    if (a.x !== b.x && a.y !== b.y) cost += 0.22
     cost += Math.hypot(a.x - b.x, a.y - b.y) / (sample.length * 180)
     for (const c of ps) {
       if (c === a || c === b) continue
@@ -106,9 +115,10 @@ export async function layout({
 }) {
   const n = ids.length,
     groups = components(n, pairs),
-    order = groups.flat()
+    attached = new Set(pairs.flat()),
+    order = groups.flat().sort((a, b) => Number(attached.has(b)) - Number(attached.has(a)))
   const choices: Point[][] = []
-  const gap = Math.min(96, 48 + Math.round((pairs.length / Math.max(1, n)) * 12))
+  const gap = Math.min(100, 56 + Math.round((pairs.length / Math.max(1, n)) * 12))
   const stepX = W + gap,
     stepY = H + gap
   function grid(cols: number, fold: boolean) {

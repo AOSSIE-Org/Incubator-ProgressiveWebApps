@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { zipSync, strToU8 } from 'fflate'
@@ -160,9 +161,11 @@ test('validates a mocked response and navigates to the citation', async ({ page:
   )
   await map(p)
   await p.getByText('Explain with AI').click()
+  await p.getByTitle('AI settings').click()
   await p.route('**/api/tags', (r) => r.fulfill({ json: { models: [{ name: 'example' }] } }))
   await p.getByText('Test & list models').click()
   await p.getByLabel('Available models').selectOption('example')
+  await p.getByText('Use settings for this session').click()
   await p.getByText('Generate locally').click()
   await p.getByText('README.md · L1–2').click({ timeout: 4000 })
   await expect(p.locator('.highlight').first()).toContainText('Pocket Notes')
@@ -347,4 +350,262 @@ test('one model dropdown retains the session selection and resets for another pr
   await p.getByLabel('Provider', { exact: true }).selectOption('Gemini')
   await expect(picker).toBeDisabled()
   await expect(picker).toHaveValue('')
+})
+
+test('inspector actions stay visible across tabs and graph selections', async ({ page: p }) => {
+  await map(p)
+  const panel = p.locator('.inspector')
+  const ai = panel.getByRole('button', { name: 'Explain with AI' })
+  const top = (await ai.boundingBox())!.y
+  expect(top).toBeLessThan(150)
+  await panel.getByRole('button', { name: 'Dependencies', exact: true }).click()
+  await panel.getByLabel('Search dependencies').fill('theme')
+  await expect(panel.getByText('src/state/theme.ts', { exact: true }).first()).toBeVisible()
+  await panel.getByRole('button', { name: 'Modules', exact: true }).click()
+  await panel.getByLabel('Search modules').fill('components')
+  await panel.getByRole('button', { name: /Components/ }).click()
+  await panel.getByLabel('Search module files').fill('list')
+  await panel
+    .getByRole('button', { name: /list.ts/ })
+    .first()
+    .click()
+  await expect(panel.getByText('Open source')).toBeVisible()
+  await panel.evaluate((el) => (el.scrollTop = el.scrollHeight))
+  expect((await ai.boundingBox())!.y).toBeCloseTo(top, 0)
+  await p.getByTitle('Graph legend').click()
+  await expect(p.getByText('A → B means A depends on B.', { exact: false })).toBeVisible()
+})
+
+test('large module pagination, minimap, filtering and pinned actions', async ({ page: p }) => {
+  const files = Object.fromEntries(
+    Array.from({ length: 100 }, (_, n) => [
+      'src/components/item-' + n + '.tsx',
+      strToU8(n ? 'import "./item-' + (n - 1) + '"' : 'export const seed=1'),
+    ]),
+  )
+  await p.locator('input[accept=".zip"]').setInputFiles({
+    name: 'large.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(zipSync(files)),
+  })
+  await p.getByText('Analyse selection').click()
+  await expect(p.locator('.stats strong')).toHaveText(['100', '99', '1'])
+  await p.locator('.card strong').click()
+  await expect(p.getByText('100 nodes · 99 links')).toBeVisible({ timeout: 20000 })
+  await p.getByTitle('Toggle minimap').click()
+  await expect(p.locator('.svelte-flow__minimap')).toBeVisible()
+  const panel = p.locator('.inspector')
+  await panel.getByText('Next', { exact: true }).first().click()
+  await expect(panel.getByText('13–24 / 100').first()).toBeVisible()
+  await expect(panel.getByText('Explain with AI')).toBeInViewport()
+  await p.getByLabel('Find files or modules').fill('item-99')
+  await expect(p.locator('.card.found')).toHaveCount(1)
+})
+test('hover and keyboard inspection', async ({ page: p }) => {
+  await map(p)
+  const edge = p.locator('.svelte-flow__edge').first()
+  await p.locator('.svelte-flow__node').getByText('Logic', { exact: true }).hover()
+  await expect(p.locator('.incoming')).toHaveCount(2)
+  await expect(p.locator('.outgoing')).toHaveCount(1)
+  const point = await edge.locator('.svelte-flow__edge-path').evaluate((el: SVGPathElement) => {
+    const { x, y } = el.getPointAtLength(el.getTotalLength() / 2).matrixTransform(el.getScreenCTM()!)
+    return { x, y }
+  })
+  await p.mouse.move(point.x, point.y)
+  await expect(p.locator('.tip')).toContainText('reference')
+  await expect(p.locator('.card.near')).toHaveCount(2)
+  await edge.focus()
+  await p.keyboard.press('Enter')
+  await expect(p.locator('.inspector')).toContainText('Relationship')
+})
+
+test('responsive workspace, both themes and accessible mobile inspector', async ({ page: p }) => {
+  await p.setViewportSize({ width: 1366, height: 768 })
+  await expect(p.getByText('Analyse repository', { exact: true })).toBeInViewport()
+  await map(p)
+  for (const [width, height] of [
+    [1920, 1080],
+    [1440, 900],
+    [1366, 768],
+    [1024, 768],
+    [390, 844],
+    [360, 780],
+  ]) {
+    await p.setViewportSize({ width, height })
+    if (width === 1440) await p.getByTitle('Switch theme').click()
+    if (width === 1366) await p.getByTitle('Switch theme').click()
+    if (width === 390) {
+      await expect(p.locator('.inspector')).toHaveCount(0)
+      await p.getByTitle('Toggle inspector').click()
+    }
+    await expect(p.locator('.inspector .ai')).toBeInViewport()
+    await expect(p.getByText('8 nodes · 8 links')).toBeVisible()
+    await p.mouse.move(0, 0)
+    await p.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))),
+        ),
+    )
+    expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    await p.screenshot({ animations: 'disabled', path: 'test-results/size-' + width + '.png' })
+    if (width === 1440) await audit(p)
+  }
+})
+test('RepoAtlas project source and long paths stay navigable', async ({ page: p }) => {
+  const files: Record<string, Uint8Array> = {}
+  for (const dir of ['src', 'brand', 'tests', 'scripts']) {
+    for (const file of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+      if (
+        /^[^.]([^/]+\/)*[^/]+\.(ts|svelte|css|js|html|jsx|mjs|json|md)$/.test(file) &&
+        !file.includes('node_modules')
+      )
+        files[dir + '/' + file] = readFileSync(dir + '/' + file)
+    }
+  }
+  for (const name of ['package.json', 'README.md', 'tsconfig.json', 'vite.config.ts'])
+    files[name] = readFileSync(name)
+  const long = 'src/lib/' + 'VeryLongComponent'.repeat(8) + '.svelte'
+  files[long] = strToU8('<p>Long name</p>')
+  await p.locator('input[accept=".zip"]').setInputFiles({
+    name: 'ManasCodez-RepoAtlas.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(zipSync(files)),
+  })
+  await p.getByText('Analyse selection').click()
+  await expect(p.getByText(/nodes · \d+ links/)).toBeVisible()
+  await expect(p.locator('.inspector')).toContainText('SvelteKit')
+  await p.screenshot({ path: 'test-results/self.png' })
+  await p.getByLabel('Find files or modules').fill('VeryLongComponent')
+  await p.locator('.explorer .filename').first().click()
+  await expect(p.locator('.inspector')).toContainText(long)
+  expect(await p.locator('.inspector').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
+
+async function assistant(p: Page) {
+  await map(p)
+  await p.route('**/api/tags', (r) => r.fulfill({ json: { models: [{ name: 'fixture' }] } }))
+  await p.getByText('Explain with AI').click()
+  await p.getByTitle('AI settings').click()
+  await p.getByText('Test & list models').click()
+  await p.getByText('Use settings for this session').click()
+}
+test('assistant traces real edges, restores the inspector and isolates follow-ups', async ({
+  page: p,
+}) => {
+  const requests: string[] = []
+  await p.route('**/api/chat', (r) => {
+    const text = r.request().postDataJSON().messages[0].content
+    requests.push(text)
+    const items = ['src/main.ts', 'src/state/notes.ts'].map((path, i) => ({
+      title: i ? 'Load notes' : 'Start the app',
+      fact: i ? 'Storage supplies the saved notes.' : 'The entry calls load before filtering notes.',
+      evidenceIds: [
+        text
+          .split('\n')
+          .find((s: string) => s.startsWith('E') && s.includes(' ' + path + ' '))
+          .split(' ')[0],
+      ],
+    }))
+    return r.fulfill({ json: { message: { content: JSON.stringify({ items }) } } })
+  })
+  await assistant(p)
+  const input = p.getByLabel('Ask RepoAtlas')
+  await input.fill('How are notes loaded?')
+  await expect(p.getByTitle('Send question')).toBeEnabled()
+  expect(requests).toHaveLength(0)
+  await input.press('Enter')
+  await expect(p.getByText('Start the app', { exact: true })).toBeVisible()
+  await p.getByText('Highlight on graph').click()
+  await expect(p.locator('.svelte-flow__node').getByText('notes.ts', { exact: true })).toBeVisible()
+  await p.getByText('Next step').click()
+  await expect(p.locator('.controls')).toContainText('1 / 2')
+  await p.getByText('Exit flow').click()
+  await expect(p.getByText('8 nodes · 8 links')).toBeVisible()
+  await input.fill('Where does that happen?')
+  await p.getByTitle('Send question').click()
+  await expect(p.locator('article')).toHaveCount(2)
+  expect(requests[1]).toContain('How are notes loaded?')
+  await p.getByTitle('New conversation').click()
+  await expect(p.locator('article')).toHaveCount(0)
+  await input.press('Escape')
+  await expect(p.getByText('Explain with AI')).toBeFocused()
+})
+test('assistant stops stale generation and requires explicit cloud review', async ({ page: p }) => {
+  await p.route('**/api/chat', () => {})
+  await assistant(p)
+  await p.getByText('Generate locally').click()
+  await p.getByText('Stop', { exact: true }).click()
+  await expect(p.getByText('Generate locally')).toBeVisible()
+  await p.getByTitle('AI settings').click()
+  await p.getByLabel('Provider', { exact: true }).selectOption('Gemini')
+  await p.getByLabel('Gemini API key').fill('mock')
+  let sends = 0
+  await p.route('https://generativelanguage.googleapis.com/**', (r) => {
+    if (r.request().method() === 'POST') sends++
+    return r.fulfill({
+      json: {
+        models: [{ name: 'models/gemini-example', supportedGenerationMethods: ['generateContent'] }],
+      },
+    })
+  })
+  await p.getByText('Test & list models').click()
+  await p.getByText('Use settings for this session').click()
+  await p.getByText('Review', { exact: true }).click()
+  await expect(p.locator('.assistant footer pre')).toBeVisible()
+  expect(sends).toBe(0)
+  await p.getByText('Send request to Google').click()
+  await expect(p.getByRole('alert')).toContainText('Empty answer')
+  expect(sends).toBe(1)
+})
+test('assistant handles narrow screens, contributions and invalid output', async ({ page: p }) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.route('**/api/chat', (r) =>
+    r.fulfill({
+      json: { message: { content: '{"items":[{"fact":"ghost.ts","evidenceIds":["E4000"]}]}' } },
+    }),
+  )
+  await map(p)
+  await p.getByTitle('Toggle inspector').click()
+  await p.getByText('Explain with AI').click()
+  await p.getByText('Find a contribution').click()
+  await p.getByLabel('Experience').selectOption('Intermediate')
+  await p.getByLabel('Interest').selectOption('Testing')
+  await expect(p.locator('.assistant footer pre')).toContainText('Intermediate · Testing')
+  await expect(p.getByLabel('Ask RepoAtlas')).toBeInViewport()
+  await p.getByTitle('Close assistant').click()
+  await p.setViewportSize({ width: 1366, height: 768 })
+  await p.reload()
+  await assistant(p)
+  await p.getByText('Generate locally').click()
+  await expect(p.getByRole('alert')).toContainText('No supported answer')
+  await audit(p)
+})
+
+test('generation timeout allows retry and a fresh import has no conversation', async ({ page: p }) => {
+  await p.route('**/api/chat', () => {})
+  await assistant(p)
+  await p.getByTitle('AI settings').click()
+  await p.getByLabel('Timeout (seconds)').fill('5')
+  await p.getByText('Use settings for this session').click()
+  await p.getByText('Generate locally').click()
+  await expect(p.getByRole('alert')).toContainText('timed out', { timeout: 8500 })
+  await p.route('**/api/chat', (r) =>
+    r.fulfill({
+      json: {
+        message: {
+          content: JSON.stringify({ items: [{ fact: 'A saved thread marker', evidenceIds: ['E1'] }] }),
+        },
+      },
+    }),
+  )
+  await p.getByRole('alert').getByText('Retry').click()
+  await expect(p.locator('article')).toContainText('saved thread marker')
+  await p.getByTitle('Close assistant').click()
+  await p.getByTitle('Workspaces').click()
+  await p.getByText('Leave without saving').click()
+  await map(p)
+  await p.getByText('Explain with AI').click()
+  await expect(p.locator('article')).toHaveCount(0)
+  await expect(p.locator('.assistant footer pre')).not.toContainText('saved thread marker')
 })

@@ -154,3 +154,40 @@ svg {
     animation: none !important;
   }
 }
+
+:root {
+  --corner: 10px;
+  --floating: 0 8px 26px #0002;
+  --soft: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+button,
+summary,
+input,
+select {
+  transition:
+    background-color 0.16s,
+    border-color 0.16s,
+    color 0.16s;
+}
+summary:focus-visible,
+button:focus-visible {
+  outline-offset: -2px;
+}
+button.active {
+  background: var(--soft);
+}
+@media (pointer: coarse) {
+  button,
+  select,
+  summary {
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

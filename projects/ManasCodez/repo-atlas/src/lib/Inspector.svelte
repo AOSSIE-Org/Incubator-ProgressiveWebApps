@@ -51,12 +51,69 @@
             .join('\n')
     ).slice(0, 500)
   }
+
+  import { onMount } from 'svelte'
+  let head: HTMLDivElement
+  onMount(() => {
+    head.parentElement?.scrollTo(0, 0)
+  })
+  import Glyph from './Glyph.svelte'
+  import Batch from './Batch.svelte'
+  import Languages from './Languages.svelte'
+  import CodeBlock from './CodeBlock.svelte'
+  import { Sparkles, ChevronRight, Network, FileCode } from '@lucide/svelte'
+  let tab = $state('Overview'),
+    query = $state(''),
+    kind = $state(''),
+    sort = $state('Size'),
+    status = $state('Resolved')
+  const context = $derived(
+    link ? 'Relationship' : moduleSelected ? 'Module' : f ? 'File' : 'Architecture',
+  )
+  const groups = $derived.by(() => {
+    const counts = new Map<string, number>()
+    for (const x of w.graph) counts.set(x.group, (counts.get(x.group) || 0) + 1)
+    return [...counts].sort(([a, i], [b, j]) => (sort === 'Size' ? j - i : 0) || a.localeCompare(b))
+  })
+  const internal = $derived(files.flatMap((x) => x.edges).filter((e) => e.target && paths.has(e.target)))
+  const matches = (s: string) => s.toLowerCase().includes(query.trim().toLowerCase())
+  const sets = $derived([
+    { name: 'Resolved', items: summary.resolved },
+    { name: 'Unresolved', items: summary.unresolved },
+    { name: 'External', items: summary.external },
+  ])
+  const current = $derived(sets.find((x) => x.name === status)?.items || [])
+  const filtered = $derived(
+    current.filter(
+      (e) => (!kind || e.kind === kind) && matches([e.path, e.spec, e.target, e.kind].join(' ')),
+    ),
+  )
+  function change(t: string, s = 'Resolved') {
+    tab = t
+    status = s
+    query = kind = ''
+  }
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      copied = 'Copied'
+    } catch {
+      copied = 'Copy unavailable'
+    }
+  }
 </script>
 
+{#snippet evidence(e: Edge)}
+  <small>
+    {e.status} · {e.kind === 'convention' ? 'Framework convention' : 'Parser'} · {e.evidence || e.spec}
+  </small>
+  {#if e.kind !== 'convention'}<CodeBlock code={excerpt(e)} />{/if}
+  <button class="accent" onclick={() => open(e)}>Jump to source <ArrowUpRight size={14} /></button>
+{/snippet}
 {#snippet edge(e: Edge, from = false)}
   <div class="row edge">
     <button class="item" onclick={() => open(e)}>
-      {from ? e.path : e.target || e.spec || 'Expression'}<small>
+      <span>{from ? e.path : e.target || e.spec || 'Expression'}</span><small>
         {e.kind} · {e.kind === 'convention'
           ? 'path evidence'
           : 'L' + e.startLine + (e.endLine > e.startLine ? '–' + e.endLine : '')}
@@ -68,122 +125,299 @@
       </button>{/if}
   </div>
 {/snippet}
-<div class="row">
-  <strong>
-    {link ? 'Relationship' : moduleSelected ? 'Module' : f ? 'File details' : 'Architecture'}
-  </strong><button title="Close inspector" class="push" onclick={close}><X size={18} /></button>
-</div>
-{#if link}
-  <h2>{link.source} → {link.target}</h2>
-  <p>{link.refs.length} source references</p>
-  {#each link.refs as e}<h3>{e.path}</h3>
-    {@render edge(e)}
-    <p>{e.kind === 'convention' ? 'Framework convention' : 'Parser'} · {e.evidence || e.spec}</p>
-    {#if e.kind !== 'convention'}<pre>{excerpt(e)}</pre>{/if}{/each}
-{:else if f}
-  <h2>{moduleSelected ? id : f.label}</h2>
-  {#if !moduleSelected}<p>{id}</p>{/if}
-  {#if moduleSelected}
-    <h3>Module files</h3>
-    <p>{files.length} files · dashed cards show up to 12 adjacent files from other modules.</p>
-    {#each files as x}<button class="item" onclick={() => select(x.path)}>
-        <span>{x.label}<br /><small>{x.path}</small></span>
-      </button>{/each}
-  {:else}
-    <div class="row my-3">
-      <button class="primary" onclick={() => open({ path: id, startLine: 1, endLine: 1 })}>
-        Open source
-      </button>
-      <button title="Bookmark" class={{ active: w.bookmarks.includes(id) }} onclick={bookmark}>
-        <Bookmark size={17} />
-      </button>
-      <button
-        title="Copy path"
-        onclick={async () => {
-          try {
-            await navigator.clipboard.writeText(id)
-            copied = 'Copied'
-          } catch {
-            copied = 'Copy unavailable'
-          }
-        }}
-      >
-        <Copy size={17} />
-      </button>{copied}
-    </div>
-    {#if f.entry}<p class="accent">{f.entry} {f.route || ''}</p>{/if}
-    <p>{f.language} · {f.category} · {f.text.split('\n').length} lines</p>
-    {#if f.warning}<p class="warn">{f.warning}</p>{/if}
-    <pre>{f.text.split('\n').slice(0, 5).join('\n').slice(0, 450)}</pre>
-    <button class="box" onclick={explore}>Explore impact</button>
-    <h3>Symbols · {f.symbols.length}</h3>
-    {#each f.symbols.slice(0, 150) as s}<button class="item" onclick={() => open(s)}>
-        {s.name}<small class="push">{s.exported ? 'export ' : ''}{s.kind} · L{s.startLine}</small>
-      </button>{/each}
-  {/if}
-  <h3>Dependencies · {outgoing.length}</h3>
-  {#each outgoing as e}{@render edge(e)}{/each}
-  <h3>Dependents · {incoming.length}</h3>
-  {#each incoming as e}{@render edge(e, true)}{/each}
-{:else}
-  <h2 title={w.name}>{w.name}</h2>
-  <p>{w.graph.length} files · {summary.resolved.length} resolved links</p>
-  <h3>Frameworks</h3>
-  <p>{summary.frameworks.join(' · ') || 'None detected'}</p>
-  <h3>Languages</h3>
-  <p>{summary.languages.join(' · ')}</p>
-  <h3>Modules</h3>
-  {#each new Set(w.graph.map((f) => f.group)) as group}
-    <button class="item" onclick={() => moduleView(group)}>
-      {group}<small class="push">{w.graph.filter((f) => f.group === group).length}</small>
-    </button>
-  {/each}
-  <p>
-    A → B means A depends on B. Numbers count references. Long dashes show HTTP calls, short dashes show
-    layout conventions.
-    {#if summary.languages.includes('HTML')}Page links show navigation and are excluded from dependency
-      cycles and impact.{/if}
-  </p>
-  {#each [{ name: 'Entry points', list: summary.entries }, { name: 'API endpoints', list: summary.endpoints }] as section}
-    <details>
-      <summary>{section.name} · {section.list.length}</summary>
-      {#each section.list as x}<button class="item" onclick={() => select(x.path)}>
-          {x.label} <small>{x.entry}</small>
-        </button>{/each}
-    </details>{/each}
-  {#each [{ name: 'Resolved', list: summary.resolved }, { name: 'Unresolved', list: summary.unresolved }, { name: 'External', list: summary.external }] as section}
-    <details>
-      <summary>{section.name} · {section.list.length}</summary>
-      {#each section.list.slice(0, 100) as item}
-        <small>{item.path}</small>{@render edge(item)}
-      {/each}
-      {#if section.list.length > 100}<small>First 100 shown. Open individual files for more.</small>{/if}
-    </details>{/each}
+{#snippet cycles()}
   <details>
     <summary>Circular dependencies · {summary.cycles.length}</summary>
-    {#each summary.cycles as cycle, i}<h3>Cycle group {i + 1}</h3>
-      {#each cycle as x}<button class="item" onclick={() => select(x.path)}>
-          {x.path}
-        </button>{/each}{/each}
+    {#each summary.cycles as cycle, i}<h3>Group {i + 1}</h3>
+      <Batch items={cycle}>
+        {#snippet children(x)}<button class="item" onclick={() => select(x.path)}>
+            {x.path}
+          </button>{/snippet}
+      </Batch>{/each}
   </details>
-{/if}
-<button
-  class="box item mt-5"
-  onclick={() =>
-    explain(link ? 'Relationship' : moduleSelected ? 'Module' : f ? 'File' : 'Architecture')}
->
-  Explain with AI
-</button>
+{/snippet}
+<div class="fixedHead" bind:this={head}>
+  <div class="row">
+    <strong>{context === 'File' ? 'File details' : context}</strong><button
+      title="Close inspector"
+      class="push"
+      onclick={close}
+    >
+      <X size={17} />
+    </button>
+  </div>
+  <button class="primary ai" onclick={() => explain(context)}>
+    <Sparkles size={16} /> Explain with AI
+  </button>
+</div>
+<section>
+  {#if link}
+    <h2>{link.source} → {link.target}</h2>
+    <p>{link.refs.length} source {link.refs.length === 1 ? 'reference' : 'references'}</p>
+    <Batch items={link.refs}>
+      {#snippet children(e)}<article>
+          <b>{e.path}</b>{@render edge(e)}{@render evidence(e)}
+        </article>{/snippet}
+    </Batch>
+  {:else if f}
+    <h2 class="row">
+      <Glyph name={moduleSelected ? id : f.language} file={!moduleSelected} />{moduleSelected
+        ? id
+        : f.label}
+    </h2>
+    {#if moduleSelected}
+      <p>
+        {files.length}
+        {files.length === 1 ? 'file' : 'files'} · {internal.length} internal references
+      </p>
+      <Languages {files} />
+      <h3>Module files</h3>
+      <input
+        type="search"
+        aria-label="Search module files"
+        placeholder="Find a file…"
+        bind:value={query}
+      />
+      {#key query}<Batch items={files.filter((x) => matches(x.path + ' ' + x.label))}>
+          {#snippet children(x)}
+            <button class="item" onclick={() => select(x.path)}>
+              <Glyph name={x.language} file /><span>
+                {x.label}{#if x.path !== x.label}<br /><small>{x.path}</small>{/if}
+              </span>
+            </button>
+          {/snippet}
+        </Batch>{/key}
+    {:else}
+      {#if f.label !== f.path}<p class="path">{f.path}</p>{/if}
+      <div class="row actions">
+        <button class="box" onclick={() => open({ path: id, startLine: 1, endLine: 1 })}>
+          <FileCode size={15} />Open source
+        </button>
+        <button
+          title="Bookmark"
+          aria-pressed={w.bookmarks.includes(id)}
+          class={{ active: w.bookmarks.includes(id) }}
+          onclick={bookmark}
+        >
+          <Bookmark size={16} />
+        </button>
+        <button title="Copy path" onclick={() => copy(id)}><Copy size={16} /></button>
+      </div>
+      <p>
+        {f.language} · {f.text.split('\n').length}
+        {f.text.includes('\n') ? 'lines' : 'line'} · {f.group}
+      </p>
+      {#if f.entry}<p class="accent">{f.entry} {f.route || ''}</p>{/if}
+      {#if f.warning}<p class="warn">{f.warning}</p>{/if}
+      <button class="box actions" onclick={explore}><Network size={16} /> Explore impact</button>
+      <details>
+        <summary>Symbols · {f.symbols.length}</summary><Batch items={f.symbols}>
+          {#snippet children(s)}<button class="item" onclick={() => open(s)}>
+              {s.name}<small class="push">{s.exported ? 'export ' : ''}{s.kind} · L{s.startLine}</small>
+            </button>{/snippet}
+        </Batch>
+      </details>
+    {/if}
+    {#each [...(moduleSelected ? [{ name: 'Internal', list: internal }] : []), { name: 'Dependencies', list: outgoing }, { name: 'Dependents', list: incoming }] as group}
+      <details open={!moduleSelected && group.name === 'Dependencies' && group.list.length > 0}>
+        <summary>{group.name} · {group.list.length}</summary>
+        <Batch items={group.list}>
+          {#snippet children(e)}{#if moduleSelected}<small>
+                {group.name === 'Dependents' ? e.target : e.path}
+              </small>{/if}{@render edge(e, group.name === 'Dependents')}{/snippet}
+        </Batch>
+      </details>
+    {/each}
+  {:else}
+    <div class="row repo">
+      <h2 title={w.name}>
+        {#if w.name.includes('/')}<small>{w.name.split('/')[0]} /</small>{w.name.slice(
+            w.name.indexOf('/') + 1,
+          )}{:else}{w.name}{/if}
+      </h2>
+      <button title="Copy repository name" onclick={() => copy(w.name)}><Copy size={15} /></button>
+    </div>
+    <div class="stats">
+      {#each [[w.graph.length, 'Files'], [summary.resolved.length, 'Links'], [groups.length, 'Modules']] as pair}<div>
+          <strong>{pair[0]}</strong><small>{pair[1]}</small>
+        </div>{/each}
+    </div>
+    <nav aria-label="Architecture sections">
+      {#each ['Overview', 'Modules', 'Dependencies'] as t}<button
+          aria-pressed={tab === t}
+          onclick={() => change(t)}
+        >
+          {t}
+        </button>{/each}
+    </nav>
+    {#if tab === 'Overview'}
+      <h3>Frameworks</h3>
+      <div class="row">
+        {#each summary.frameworks as framework}<span class="chip">{framework}</span>{:else}<small>
+            None detected
+          </small>{/each}
+      </div>
+      <Languages files={w.graph} />
+      <div class="divide"></div>
+      {#each [{ name: 'Entry points', list: summary.entries }, { name: 'API endpoints', list: summary.endpoints }] as group}
+        <details>
+          <summary>{group.name} · {group.list.length}</summary><Batch items={group.list}>
+            {#snippet children(x)}<button title={x.path} class="item" onclick={() => select(x.path)}>
+                {x.label}<small class="push">{x.entry}</small>
+              </button>{/snippet}
+          </Batch>
+        </details>
+      {/each}
+      {@render cycles()}
+      <button class="item" onclick={() => change('Dependencies', 'Unresolved')}>
+        Unresolved · {summary.unresolved.length}<ChevronRight size={14} class="push" />
+      </button>
+    {:else if tab === 'Modules'}
+      <div class="row search">
+        <input
+          type="search"
+          aria-label="Search modules"
+          placeholder="Find a module…"
+          bind:value={query}
+        /><select aria-label="Sort modules" bind:value={sort}>
+          <option>Size</option><option>Name</option>
+        </select>
+      </div>
+      {#each groups.filter(([name]) => matches(name)) as [name, n]}<button
+          class="item"
+          onclick={() => moduleView(name)}
+        >
+          <Glyph {name} />{name}<small class="push">{n}</small><ChevronRight size={14} />
+        </button>{:else}<p>No matching modules</p>{/each}
+    {:else}
+      <input
+        type="search"
+        aria-label="Search dependencies"
+        placeholder="Search dependencies…"
+        bind:value={query}
+      />
+      <div class="row search">
+        <select aria-label="Resolution" bind:value={status} onchange={() => (kind = '')}>
+          {#each sets as s}<option value={s.name}>{s.name} ({s.items.length})</option>{/each}
+        </select>
+        <select aria-label="Relationship type" bind:value={kind}>
+          <option value="">All types</option>{#each new Set(current.map((e) => e.kind)) as type}<option>
+              {type}
+            </option>{/each}
+        </select>
+      </div>
+      {@render cycles()}
+      {#key [status, kind, query].join('|')}<Batch items={filtered}>
+          {#snippet children(e)}<article>
+              <small>{e.path}</small>{@render edge(e)}
+              <details><summary>Source evidence</summary>{@render evidence(e)}</details>
+            </article>{/snippet}
+        </Batch>{/key}
+    {/if}
+  {/if}
+  {#if copied}<small role="status">{copied}</small>{/if}
+</section>
 
 <style>
-  pre {
-    white-space: pre-wrap;
+  .fixedHead {
+    position: sticky;
+    top: 0;
+    background: var(--panel);
+    z-index: 3;
+    border-bottom: 1px solid var(--line);
+    padding: 8px 16px 14px;
+  }
+  .fixedHead strong {
+    font-size: 14px;
+  }
+  .ai {
+    width: 100%;
+    margin-top: 6px;
+  }
+  section {
+    padding: 14px 16px 28px;
     overflow-wrap: anywhere;
-    font: 12px/1.7 monospace;
+  }
+  .repo {
+    flex-wrap: nowrap;
+  }
+  .repo h2 {
+    flex: 1;
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .repo small {
+    display: block;
+    font-weight: 450;
+  }
+  h2 {
+    font-size: 16px;
+    margin: 0 0 6px;
+    letter-spacing: -0.025em;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin: 10px 0;
     background: var(--bg);
-    padding: 12px;
-    border-radius: 8px;
-    margin: 12px 0;
+    border: 1px solid var(--line);
+    padding: 11px 0;
+    border-radius: 10px;
+    text-align: center;
+  }
+  .stats div + div {
+    border-left: 1px solid var(--line);
+  }
+  .stats strong {
+    font-size: 18px;
+    display: block;
+    font-variant-numeric: tabular-nums;
+  }
+  nav {
+    display: flex;
+    overflow: auto;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 16px;
+  }
+  nav button {
+    flex: 1;
+    min-width: max-content;
+    color: var(--muted);
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    padding: 10px 6px;
+    font-size: 12px;
+  }
+  nav button[aria-pressed='true'] {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .chip {
+    background: var(--raised);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+  summary {
+    padding: 12px 2px;
+    cursor: pointer;
+  }
+  details {
+    border-bottom: 1px solid var(--line);
+  }
+  summary::marker {
+    color: var(--muted);
+  }
+  .divide {
+    margin-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+  .item {
+    padding: 9px 3px;
   }
   .edge {
     flex-wrap: nowrap;
@@ -191,18 +425,36 @@
   }
   .edge .item {
     display: grid;
-    font-size: 13px;
-    gap: 3px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
-  summary {
-    cursor: pointer;
-    padding: 10px 0;
+  .path {
+    font: 12px/1.6 monospace;
+  }
+  .actions {
+    margin: 12px 0;
+  }
+  .search {
+    flex-wrap: nowrap;
+    margin: 10px 0;
+  }
+  .search > * {
+    flex: 1 1 auto;
+  }
+  input {
+    width: 100%;
+    background: var(--bg);
+  }
+  select {
+    font-size: 12px;
+    padding: 8px 4px;
+  }
+  article {
+    padding: 12px 0;
     border-bottom: 1px solid var(--line);
   }
-  h2 {
-    overflow-wrap: anywhere;
-    word-break: normal;
-    line-height: 1.35;
-    margin: 14px 0 5px;
+  article small {
+    display: block;
+    margin-bottom: 6px;
   }
 </style>

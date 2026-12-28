@@ -4,6 +4,7 @@ export const ModelSettings = z.object({
   model: z.string().min(1),
   endpoint: z.string(),
   thinking: z.enum(['default', 'on', 'off']),
+  budget: z.number().int().min(3072).max(32768).optional(),
   seconds: z.number().min(5).max(1800),
 })
 export type Settings = z.infer<typeof ModelSettings>
@@ -12,9 +13,11 @@ export const defaults: Settings = {
   model: '',
   endpoint: 'http://localhost:11434',
   thinking: 'default',
+  budget: 8192,
   seconds: 180,
 }
 type Options = {
+  stream?: (text: string) => void
   paths?: string[]
   settings: Settings
   key: string
@@ -58,6 +61,33 @@ async function request(o: Options, path: string, body?: unknown) {
     throw Error(
       o.settings.provider + ' returned ' + r.status + '. Check model access, configuration and quota.',
     )
+  if (path === '/api/chat' && o.stream && r.body && r.headers.get('content-type')?.includes('ndjson')) {
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
+    let buffer = '',
+      text = '',
+      previous = ''
+    while (true) {
+      const { value, done } = await reader.read()
+      o.signal.throwIfAborted()
+      buffer += value || ''
+      const lines = buffer.split('\n')
+      buffer = done ? '' : lines.pop()!
+      for (const line of lines) {
+        if (!line.trim()) continue
+        const chunk = JSON.parse(line)
+        if (chunk.error) throw Error('Model stopped before completion.')
+        text += chunk.message?.content || ''
+        const facts = [...text.matchAll(/"fact"\s*:\s*"((?:[^"\\]|\\.)*)"/g)]
+        const last = facts.at(-1)?.[1]
+        if (last && last !== previous) {
+          previous = last
+          o.stream(last)
+        }
+        if (chunk.done) return { ...chunk, message: { content: text } }
+      }
+      if (done) throw Error('Incomplete model stream. Retry.')
+    }
+  }
   return r.json()
 }
 const ollama: Provider = {
@@ -69,10 +99,10 @@ const ollama: Provider = {
     const r = await request(o, '/api/chat', {
       model,
       messages: [{ role: 'user', content: prompt }],
-      stream: false,
+      stream: !!o.stream,
       format: 'json',
       ...(thinking === 'default' ? {} : { think: thinking === 'on' }),
-      options: { temperature: 0, num_ctx: 8192, num_predict: 1024 },
+      options: { temperature: 0, num_ctx: o.settings.budget || 8192, num_predict: 1024 },
     })
     return {
       text: r.message.content,
@@ -91,7 +121,11 @@ const gemini: Provider = {
           m.name.startsWith('models/gemini-') &&
           m.supportedGenerationMethods?.includes('generateContent'),
       )
-      .map((m: { name: string }) => m.name.slice(7))
+      .map((m: { name: string; inputTokenLimit?: number }) => {
+        const id = m.name.slice(7)
+        if (m.inputTokenLimit) contextLimits.set(id, m.inputTokenLimit)
+        return id
+      })
   },
   async generate(o, prompt) {
     const r = await request(o, '/models/' + encodeURIComponent(o.settings.model) + ':generateContent', {
@@ -112,6 +146,7 @@ async function browserModels() {
   const { default: webModule } = await import('@mlc-ai/web-llm?url')
   return import(/* @vite-ignore */ webModule) as Promise<typeof import('@mlc-ai/web-llm')>
 }
+export const contextLimits = new Map<string, number>()
 export const memory = new Map<string, number>()
 const web: Provider = {
   async models() {

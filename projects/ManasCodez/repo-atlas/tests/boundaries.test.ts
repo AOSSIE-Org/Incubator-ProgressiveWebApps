@@ -70,7 +70,10 @@ it('bounds large excerpts and fails without source', () => {
     ),
   )
   const r = context(graph, graph, 'Architecture', '')
-  expect(new TextEncoder().encode(r.prompt).length).toBeLessThanOrEqual(5900)
+  expect(new TextEncoder().encode(r.prompt).length).toBeLessThanOrEqual((8192 - 1280) * 2)
+  const smaller = context(graph, graph, 'Architecture', '', { budget: 4096 })
+  expect(new TextEncoder().encode(smaller.prompt).length).toBeLessThanOrEqual((4096 - 1280) * 2)
+  expect(smaller.excerpts.length).toBeLessThan(r.excerpts.length)
   expect(browserRequest(r).prompt.length).toBeLessThan(5900)
   expect(validate('{}', r.registry).items).toHaveLength(0)
   expect(() => context([], [], 'File', '')).toThrow('No usable')

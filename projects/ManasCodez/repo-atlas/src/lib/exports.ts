@@ -1,3 +1,4 @@
+import { tone, relation } from '../../brand/colors'
 import { routes, rounded } from './routing'
 import type { project } from './graph'
 import { bounds, W, H, type Positions } from './layout'
@@ -9,11 +10,11 @@ export function draw({ view, points }: Diagram) {
   const b = bounds(Object.values(points))
   const nodes = view.cards.map((c) => {
     const { x, y } = points[c.id]
-    return `<g transform="translate(${x} ${y})"><rect width="${W}" height="${H}" fill="#172330" stroke="#526578" rx="9"/><text x="12" y="32" fill="white" font-size="14" ${c.name.length > 17 ? 'textLength="164" lengthAdjust="spacingAndGlyphs"' : ''}>${escape(c.name)}</text><text x="12" y="54" fill="#42debf" font-size="12">${c.category} · ${c.files.length}</text></g>`
+    return `<g transform="translate(${x} ${y})"><rect width="${W}" height="${H}" fill="#172330" stroke="${tone(c.category === 'Module' ? c.name : c.files[0]?.language || c.category)}" rx="9"/><text x="12" y="32" fill="white" font-size="14" ${c.name.length > 17 ? 'textLength="164" lengthAdjust="spacingAndGlyphs"' : ''}>${escape(c.name)}</text><text x="12" y="54" fill="#42debf" font-size="12">${c.category} · ${c.files.length}</text></g>`
   })
   const links = routes(view.links, points).map(
     (route, i) =>
-      `<path d="${rounded(route.points)}" fill="none" stroke="#91acc9" stroke-width="2" marker-end="url(#end)"/><text x="${route.labelX}" y="${route.labelY - 4}" fill="#eef3fa" font-size="12">${view.links[i].refs.length}</text>`,
+      `<path d="${rounded(route.points)}" fill="none" stroke="${relation(view.links[i].refs).color}" stroke-dasharray="${relation(view.links[i].refs).dash || 'none'}" stroke-width="2" marker-end="url(#end)"/><text x="${route.labelX}" y="${route.labelY - 4}" fill="#eef3fa" font-size="12">${view.links[i].refs.length}</text>`,
   )
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${b.width + 60}" height="${b.height + 60}" viewBox="${b.left - 30} ${b.top - 30} ${b.width + 60} ${b.height + 60}" font-family="sans-serif"><defs><marker id="end" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#91acc9"/></marker></defs><rect x="${b.left - 30}" y="${b.top - 30}" width="100%" height="100%" fill="#0c1118"/>${links.join('')}${nodes.join('')}</svg>`
 }

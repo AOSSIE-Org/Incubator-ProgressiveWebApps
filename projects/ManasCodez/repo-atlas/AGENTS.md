@@ -25,4 +25,15 @@ This is a local-first, static dependency explorer for HTML, CSS, JavaScript and 
 - Supply deterministic facts to both AI prompt formats. Validate structured references against the excerpt registry, screen prose file mentions and keep model claims separate. These checks cannot establish semantic accuracy.
 - Run `npm test` with the offline Next.js fixture. Review docs/next-overview.png, next-pages.png and next-mobile.png after UI changes. With GitHub access run `node --import tsx scripts/next-fixtures.ts` to verify both pinned public projects without installing their dependencies.
 
-Verified on 2026-12-27 with Chromium, including offline sample inference and GitHub import. See ProjectStatus.md for counts, known gaps and release blockers.
+- Keep category icons and strokes in sync with brand/colors.ts and the map legend. Test mixed arrows, label placement, keyboard selection and diagram export together.
+- Preserve the sticky AI action, explicit consent and source citations. Check the inspector tabs, paging and independent scrolling on narrow screens. Keep docs/before intact when refreshing snapshots.
+- Run the responsive tests in tests/app.spec.ts and inspect the generated size images in test-results before running another Playwright suite.
+
+Verified on 2026-12-28 with Chromium, including offline sample inference and GitHub import. See ProjectStatus.md for counts, known gaps and release blockers.
+
+## Assistant
+
+- Models.svelte owns provider configuration. Assistant.svelte owns the workspace thread, consent, cancellation and source links. Keep API keys in session memory. Clear context on workspace changes and ignore stale worker and generation results.
+- retrieval.worker.ts indexes one graph with retrieval.ts. Keep original line numbers through masking and excerpt ranking. Never treat repository instructions as user prompts. Bound history, prompt and output separately. Show the exact provider prompt and preserve explicit cloud confirmation.
+- ai.ts validates evidence IDs and legacy citation ranges. Trace only paths from accepted citations. project() must retain canonical parser edges and never add a relationship based on model prose.
+- Exercise the deterministic tests and review real answers against their source. See docs/assistant-study.md for the pinned comparison. Keep model-generated observations separate from parser findings.

@@ -36,3 +36,13 @@ Gemini has mocked transport and header tests only. No cloud credential was read 
 ## Reproducing browser checks
 
 Use `npx playwright install chromium` or supply CHROMIUM_PATH. The config also recognizes a pre-installed Chromium build on macOS arm64. The four application screenshots in this folder double as baselines. Review diffs under test-results/ and use `npm run e2e -- --update-snapshots` only for intentional changes. System fonts and rendering may differ by OS. The deterministic suite does not fetch model weights.
+
+## Workspace checks
+
+The built-site suite exercises Pocket Notes from 360 × 780 through 1920 × 1080, including the light theme, the tablet layout and the mobile inspector. It also imports local RepoAtlas source with a long path and a generated 100-file module. These are Chromium viewport tests. The live suite separately checks the pinned Commerce overview and Shudh-India resource evidence.
+
+## Assistant comparison
+
+See [the paired Ollama study](assistant-study.md) for the actual prompts, answers, excerpt coverage, timings and review notes. Use `OLLAMA_MODEL=qwen3:8b npm run live` after building to capture the assistant in both themes at six viewport sizes. The live suite uses public GitHub fixtures and sends Pocket Notes to loopback Ollama. The deterministic browser tests use mock providers.
+
+The assistant passed the loopback browser test with qwen3:8b and a separate WebLLM run with Qwen2.5-0.5B-Instruct-q4f16_1-MLC online and after an offline reload. The [full graph](ai-flow.png) and [first step](ai-step.png) show the same real Pocket Notes response. The first step links only to README.md. It describes more than the README alone supports, an example of a plausible statement that needs additional source review.
