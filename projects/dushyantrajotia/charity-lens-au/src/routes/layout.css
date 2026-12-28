@@ -1,0 +1,33 @@
+@import 'tailwindcss';
+
+@layer base {
+	body {
+		font-family:
+			system-ui,
+			-apple-system,
+			'Segoe UI',
+			Roboto,
+			Helvetica,
+			Arial,
+			sans-serif;
+	}
+}
+
+@media print {
+	header,
+	nav,
+	footer,
+	.no-print {
+		display: none !important;
+	}
+
+	body {
+		background: #ffffff !important;
+		color: #000000 !important;
+	}
+
+	main {
+		max-width: 100% !important;
+		padding: 0 !important;
+	}
+}
