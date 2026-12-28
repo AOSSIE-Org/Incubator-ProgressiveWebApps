@@ -1,6 +1,7 @@
 <script lang="ts">
+  import OllamaSetup from './OllamaSetup.svelte'
   import Dialog from './Dialog.svelte'
-  import { providers, memory, type Settings } from './providers'
+  import { geminiAttempts, providers, memory, type Settings } from './providers'
   let {
     online,
     provider = $bindable(),
@@ -72,12 +73,27 @@
           oninput={resetModels}
           bind:value={key}
         />
+        <label>
+          Gemini request cap <input type="number" min="0" step="1" bind:value={settings.cloudLimit} />
+        </label>
+        <small>
+          {$geminiAttempts} generation attempts since page load. Zero means no local cap. Failed requests count.
+          <a
+            class="accent"
+            href="https://aistudio.google.com/rate-limit"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Check project quotas ↗
+          </a>
+        </small>
         <p class="warn">
           {online
             ? 'Google receives the displayed request when you send it. Provider charges may apply.'
             : 'Cloud requests unavailable offline.'}
         </p>
       {:else if settings.provider === 'Ollama'}
+        <OllamaSetup />
         <input aria-label="Ollama endpoint" oninput={resetModels} bind:value={settings.endpoint} />
         <select aria-label="Thinking" bind:value={settings.thinking}>
           <option value="auto">Automatic · thinking off for Qwen 3.5</option><option value="default">
@@ -115,7 +131,8 @@
         </label>{/if}
       <button
         class="primary"
-        disabled={!settings.model}
+        disabled={!settings.model ||
+          (gemini && (!Number.isInteger(settings.cloudLimit) || (settings.cloudLimit ?? -1) < 0))}
         onclick={() => {
           provider = settings.provider
           close()

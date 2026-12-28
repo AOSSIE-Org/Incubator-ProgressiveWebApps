@@ -53,8 +53,8 @@ The application runs as a static site. It needs no application server or databas
 - [x] Documented model selection, request preview and session-only provider keys
 - [x] Versioned [retrieval prompts](src/lib/retrieval.ts), [citation checks](src/lib/ai.ts) and [development history](prompts/)
 - [x] Automated tests and [local model evaluation](docs/assistant-study.md)
-- [ ] Review content moderation, provider quotas and rate-limit handling
-- [ ] Complete independent accessibility, privacy and security reviews
+- [x] Reviewed [content moderation, provider quotas and rate-limit handling](docs/model-compatibility.md#safeguards-and-limits) and tested with simulated responses
+- [ ] Complete [independent accessibility, privacy and security reviews](security-reviews/implementation-checks.md#independent-review-handoff)
 - [ ] Publish the explainer and add its link to this README and the pull request
 - [x] [Live deployment on GitHub Pages](https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/)
 
@@ -183,9 +183,9 @@ Open **Models** and choose a provider. Use **Test & list models** and select a m
 
 | Provider | Setup |
 | --- | --- |
-| Ollama | Start a local service, install a chat model and set the loopback endpoint. Allow the app origin if required. |
+| Ollama | Open **Models → Ollama → Set up Ollama** for device-specific instructions. Start Ollama, install a chat model and choose **Test & list models**. |
 | WebLLM | Choose a model from the installed catalog on a WebGPU device. The first request downloads model files. |
-| Gemini | Enter your own key for this session. Review the displayed prompt before sending it to Google. Charges may apply. |
+| Gemini | Enter your own key for this session. Review the displayed prompt before sending it to Google. Charges may apply. Set a page-level request cap in model settings. |
 
 If Qwen 3.5 returns an empty answer, select **Thinking off** in the assistant settings and retry. **Automatic** already applies this setting to Qwen 3.5.
 

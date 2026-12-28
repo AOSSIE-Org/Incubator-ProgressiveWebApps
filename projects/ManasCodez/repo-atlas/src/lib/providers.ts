@@ -1,10 +1,19 @@
 import { z } from 'zod'
+import { RateLimit, checkLimit, observeLimit } from './limits'
+import { get, readonly, writable } from 'svelte/store'
+const attempts = writable(0)
+export const geminiAttempts = readonly(attempts)
+export class BlockedContent extends Error {}
+const safetySettings = ['HARASSMENT', 'HATE_SPEECH', 'SEXUALLY_EXPLICIT', 'DANGEROUS_CONTENT'].map(
+  (name) => ({ category: 'HARM_CATEGORY_' + name, threshold: 'BLOCK_MEDIUM_AND_ABOVE' }),
+)
 export const ModelSettings = z.object({
   provider: z.enum(['Ollama', 'Gemini', 'WebLLM']),
   model: z.string().min(1),
   endpoint: z.string(),
   thinking: z.enum(['auto', 'default', 'on', 'off']),
   budget: z.number().int().min(3072).max(32768).optional(),
+  cloudLimit: z.number().int().nonnegative().optional(),
   seconds: z.number().min(5).max(1800),
 })
 export type Settings = z.infer<typeof ModelSettings>
@@ -14,6 +23,7 @@ export const defaults: Settings = {
   endpoint: 'http://localhost:11434',
   thinking: 'auto',
   budget: 8192,
+  cloudLimit: 0,
   seconds: 180,
 }
 type Options = {
@@ -43,6 +53,14 @@ async function request(o: Options, path: string, body?: unknown) {
     throw Error('Use a loopback Ollama endpoint.')
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (cloud) headers['x-goog-api-key'] = o.key
+  o.signal.throwIfAborted()
+  checkLimit(url.origin, o.settings.provider)
+  if (cloud && body) {
+    const cap = o.settings.cloudLimit
+    if (cap && get(attempts) >= cap)
+      throw new RateLimit('Gemini request cap reached. Review your session limit in model settings.')
+    attempts.update((n) => n + 1)
+  }
   const r = await fetch(url.origin + (cloud ? '/v1beta' : '') + path, {
     headers,
     method: body ? 'POST' : 'GET',
@@ -54,9 +72,10 @@ async function request(o: Options, path: string, body?: unknown) {
     throw Error(
       cloud
         ? 'Check connectivity and Gemini availability.'
-        : 'Start Ollama and allow this origin in OLLAMA_ORIGINS. Check browser local network permission.',
+        : 'Cannot reach Ollama. Open “Set up Ollama” in Model settings to check local network access and OLLAMA_ORIGINS.',
     )
   })
+  observeLimit(r, url.origin, o.settings.provider)
   if (!r.ok)
     throw Error(
       o.settings.provider + ' returned ' + r.status + '. Check model access, configuration and quota.',
@@ -151,9 +170,21 @@ const gemini: Provider = {
   },
   async generate(o, prompt) {
     const r = await request(o, '/models/' + encodeURIComponent(o.settings.model) + ':generateContent', {
+      safetySettings,
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 1024 },
     })
+    const candidate = r.candidates?.[0]
+    if (
+      r.promptFeedback?.blockReason ||
+      ['SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'RECITATION', 'IMAGE_SAFETY'].includes(
+        candidate?.finishReason,
+      ) ||
+      candidate?.safetyRatings?.some((rating: { blocked?: boolean }) => rating.blocked)
+    )
+      throw new BlockedContent(
+        'Gemini blocked this request or answer. Review the selected source and ask a different question.',
+      )
     return {
       text: r.candidates?.[0]?.content?.parts?.[0]?.text || '',
       input: r.usageMetadata?.promptTokenCount,

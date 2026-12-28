@@ -1,3 +1,4 @@
+import { RateLimit } from './limits'
 import { unzipSync } from 'fflate'
 export const limits = { files: 500, bytes: 256000, total: 12_000_000, zip: 30_000_000, entries: 15000 }
 export type Source = { path: string; text: string }
@@ -81,7 +82,11 @@ export async function read(items: Candidate[], signal: AbortSignal, progress: (n
         if (b.length !== size || !safe(path, b.length) || b.includes(0))
           throw Error('Binary or size mismatch')
         result.push({ path, text: new TextDecoder('utf-8', { fatal: true }).decode(b) })
-      } catch {
+      } catch (e) {
+        if (e instanceof RateLimit) {
+          index = items.length
+          throw e
+        }
         errors.push(path)
       }
       progress(++done)

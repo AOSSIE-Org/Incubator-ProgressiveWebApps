@@ -9,3 +9,5 @@ Local Ollama requests go to loopback only. Browser inference downloads weights a
 Use the menu beside a recent workspace to delete it or clear all saved workspaces. Clear browser site data to discard model caches and the offline shell. Delete downloaded files separately. No analytics or remote account service is included.
 
 Opening the assistant prepares local excerpts in a worker. Common credential assignments and private key blocks are masked, with original line numbering retained. Review **Exact request** for embedded sensitive values, including in paths, questions and prior context. Masking is heuristic. The sidebar keeps up to 20 turns in memory. Clearing it leaves previously cached answers in the workspace. Delete the saved workspace to remove its persisted copy.
+
+RepoAtlas checks answer titles, facts and interpretations for common credential patterns before adding them to the conversation. It skips caching raw answers that match those patterns. This check can miss sensitive text or withhold legitimate examples. It cannot undo a request sent to a provider. The Gemini attempt counter and provider cooldowns stay in page memory and reset on reload.

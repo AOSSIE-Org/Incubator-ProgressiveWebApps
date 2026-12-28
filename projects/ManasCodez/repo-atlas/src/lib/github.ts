@@ -1,3 +1,4 @@
+import { checkLimit, observeLimit, RateLimit } from './limits'
 import type { Candidate } from './import'
 export function githubURL(input: string) {
   const m = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)(?:\/tree\/([^?#]+?))?\/?$/.exec(input.trim())
@@ -8,10 +9,12 @@ export function githubURL(input: string) {
 export async function discover(input: string, branch: string, signal: AbortSignal) {
   const { repo, ref } = githubURL(input)
   async function get(path: string, active = signal) {
+    checkLimit('api.github.com', 'GitHub')
     const r = await fetch('https://api.github.com/repos/' + repo + path, {
       signal: active,
       credentials: 'omit',
     })
+    observeLimit(r, 'api.github.com', 'GitHub')
     if (!r.ok)
       throw Error(
         [403, 429].includes(r.status)
@@ -36,6 +39,7 @@ export async function discover(input: string, branch: string, signal: AbortSigna
       size,
       read: async (signal: AbortSignal) => {
         try {
+          checkLimit('raw.githubusercontent.com', 'GitHub')
           const response = await fetch(
             'https://raw.githubusercontent.com/' +
               repo +
@@ -45,10 +49,12 @@ export async function discover(input: string, branch: string, signal: AbortSigna
               path.split('/').map(encodeURIComponent).join('/'),
             { signal, credentials: 'omit' },
           )
+          observeLimit(response, 'raw.githubusercontent.com', 'GitHub')
           if (!response.ok) throw Error('File unavailable')
           const bytes = new Uint8Array(await response.arrayBuffer())
           if (bytes.length === size) return bytes
-        } catch {
+        } catch (e) {
+          if (e instanceof RateLimit) throw e
           signal.throwIfAborted()
         }
         // Some networks block raw content. Retry selected blobs through the REST API.

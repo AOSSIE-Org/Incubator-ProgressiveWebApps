@@ -609,3 +609,86 @@ test('generation timeout allows retry and a fresh import has no conversation', a
   await expect(p.locator('article')).toHaveCount(0)
   await expect(p.locator('.assistant footer pre')).not.toContainText('saved thread marker')
 })
+test('Gemini blocks are announced and the page cap stops a second POST', async ({ page: p }) => {
+  await assistant(p)
+  await p.getByTitle('AI settings').click()
+  await p.getByLabel('Provider', { exact: true }).selectOption('Gemini')
+  await p.getByLabel('Gemini API key').fill('mock')
+  await p.getByLabel('Gemini request cap').fill('1')
+  let sends = 0
+  await p.route('https://generativelanguage.googleapis.com/**', (r) => {
+    if (r.request().method() === 'POST') {
+      sends++
+      return r.fulfill({ json: { promptFeedback: { blockReason: 'SAFETY' } } })
+    }
+    return r.fulfill({
+      json: {
+        models: [{ name: 'models/gemini-example', supportedGenerationMethods: ['generateContent'] }],
+      },
+    })
+  })
+  await p.getByText('Test & list models').click()
+  await expect(p.getByText('Use settings for this session')).toBeEnabled()
+  await audit(p)
+  await p.getByText('Use settings for this session').click()
+  for (const msg of ['blocked', 'request cap reached']) {
+    await p.getByText('Review', { exact: true }).click()
+    await p.getByText('Send request to Google').click()
+    await expect(p.getByRole('alert')).toContainText(msg)
+    await expect(p.getByRole('button', { name: 'Retry' })).toHaveCount(0)
+  }
+  expect(sends).toBe(1)
+  await expect(p.locator('article')).toHaveCount(0)
+  await audit(p)
+})
+test('withholds sensitive local answers', async ({ page: p }) => {
+  await assistant(p)
+  await p.route('**/api/chat', (r) =>
+    r.fulfill({
+      json: {
+        message: {
+          content: JSON.stringify({ items: [{ fact: 'password = fixturevalue', evidenceIds: ['E1'] }] }),
+        },
+      },
+    }),
+  )
+  await p.getByText('Generate locally').click()
+  await expect(p.getByRole('alert')).toContainText('withheld')
+  await expect(p.locator('.assistant')).not.toContainText('fixturevalue')
+  await expect(p.locator('article')).toHaveCount(0)
+})
+test('Ollama setup uses the page origin and only appears for Ollama', async ({ page: p }) => {
+  await p.setViewportSize({ width: 360, height: 780 })
+  await p.getByTitle('Model settings').click()
+  const provider = p.getByLabel('Provider', { exact: true })
+  const setup = p.getByText('Set up Ollama', { exact: true })
+  for (const choice of ['Gemini', 'WebLLM']) {
+    await provider.selectOption(choice)
+    await expect(setup).toHaveCount(0)
+  }
+  await provider.selectOption('Ollama')
+  await setup.click({ timeout: 2500 })
+  const origin = new URL(p.url()).origin
+  const system = p.getByLabel('Operating system')
+  for (const [os, command] of [
+    ['macOS', 'launchctl setenv OLLAMA_ORIGINS "' + origin + '"'],
+    ['Windows', origin],
+    ['Linux', '[Service]\nEnvironment="OLLAMA_ORIGINS=' + origin + '"'],
+  ]) {
+    await system.selectOption(os)
+    await expect(p.locator('dialog output code')).toHaveText(command)
+  }
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text: string) => {
+          document.body.dataset.copied = text
+        },
+      },
+    }),
+  )
+  await p.getByRole('button', { name: 'Copy setup text' }).click()
+  expect(await p.evaluate(() => document.body.dataset.copied)).toContain(origin)
+  expect(await p.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
+  await audit(p)
+})

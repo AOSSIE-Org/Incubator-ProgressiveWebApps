@@ -9,6 +9,7 @@ Work in progress · 2026-12-28. Self-assessment, not an independent AOSSIE revie
 | Browser | Chromium workflows, desktop and mobile screenshot assertions, axe on selected screens and offline reload |
 | Integrations | Live GitHub, Ollama and WebLLM. Gemini transport tested with mocks only |
 | Community | README, AI history, credits, branding and contributor-managed CAA included |
+| Safeguards | [First-party checks and independent review handoff](security-reviews/implementation-checks.md) |
 | Outstanding | Demo video, independent review, additional browsers and human evaluation |
 
 See [evaluation](docs/evaluation.md) and [limitations](docs/limitations.md). No maintainer approval, official project graduation or production certification is claimed.
@@ -17,6 +18,6 @@ See [evaluation](docs/evaluation.md) and [limitations](docs/limitations.md). No 
 
 - [GitHub Pages](https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/) returned HTTP 200. Chromium opened Pocket Notes, navigated into Configuration and back at 1360 and 390 pixels, opened the AI panel, saved locally and restored the workspace after an offline reload.
 
-- Final Pages-style build and test run with BASE_PATH=/repo-atlas and a synthetic SITE_URL passed 50 Vitest tests and 28 Playwright tests. Svelte diagnostics reported no errors or warnings.
-- V8 measured 96.08% lines, 95.63% statements, 94.47% branches and 95.65% functions for the TypeScript core. The unit command enforces 90% for each metric. This excludes Svelte UI files.
+- Final Pages-style build and test run with BASE_PATH=/repo-atlas and a synthetic SITE_URL passed 55 Vitest tests and 31 Playwright tests. Svelte diagnostics reported no errors or warnings.
+- V8 measured 96.04% lines, 95.62% statements, 94.37% branches and 95.73% functions for the TypeScript core. The unit command enforces 90% for each metric. This excludes Svelte UI files.
 - The separate live browser suite passed four tests covering GitHub (including Shudh-India and Commerce) and loopback Ollama. The WebLLM test passed online and offline. See docs/evaluation.md for the model and device.

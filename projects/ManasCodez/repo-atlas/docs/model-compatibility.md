@@ -21,3 +21,11 @@ Use your own key from Google AI Studio. The app uses the [model list](https://ai
 ## Assistant controls
 
 Choose the gear inside RepoAtlas AI to list models or change settings. Local generation requires an explicit send. For Gemini, use Review, inspect the prompt and confirm Send request to Google. Set the context budget for Ollama or Gemini in the settings dialog. Gemini discovery can lower the budget to the provider's reported input limit. Ollama uses the configured budget as num_ctx. Defaults are 8,192 tokens and 180 seconds. The browser adapter uses a separate compact prompt. Streaming Ollama previews are provisional. Stop cancels the request and Retry prepares a fresh request for review.
+
+## Safeguards and limits
+
+Gemini requests set [safety thresholds](https://ai.google.dev/gemini-api/docs/safety-settings) to block medium or higher probability for harassment, hate speech, sexually explicit content and dangerous content. RepoAtlas discards blocked prompts and responses and shows a message. A new cloud send requires review again. Ollama and WebLLM rely on the selected model for general content moderation. All providers share citation checks and a heuristic filter for sensitive text.
+
+In **Model settings → Gemini**, set **Gemini request cap** to a positive whole number to limit generation attempts across models and keys until page reload. Zero disables the local cap. Failed and cancelled sends count once dispatched. Model listing and cache hits do not count. Other tabs and other users can still consume quota. Check [Google AI Studio](https://aistudio.google.com/rate-limit) for actual [project limits](https://ai.google.dev/gemini-api/docs/rate-limits). The cap cannot guarantee a spending limit.
+
+Gemini, Ollama and GitHub requests pause for that origin after HTTP 429. RepoAtlas reads [Retry-After](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After) in seconds or as an HTTP date, including on 403 and 503 responses. It also respects GitHub's reset time when remaining requests reach zero. If no usable delay is visible on a 429 or exhausted GitHub quota, the pause lasts 60 seconds. Pauses are in memory. Retry manually after the wait. For a throttled GitHub import, you can use a local ZIP instead.

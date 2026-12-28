@@ -2,7 +2,16 @@
   import { onDestroy, tick } from 'svelte'
   import { Sparkles, Settings2, X, ArrowUp, Copy, SquarePen, Network } from '@lucide/svelte'
   import { validate, browserRequest, fromExcerpt, cacheKey, type context } from './ai'
-  import { ModelSettings, contextLimits, providers, type Settings } from './providers'
+  import { scrub } from './retrieval'
+  import { RateLimit } from './limits'
+  import {
+    BlockedContent,
+    geminiAttempts,
+    ModelSettings,
+    contextLimits,
+    providers,
+    type Settings,
+  } from './providers'
   import type { Graph, Ref } from './analyze'
   import type { Workspace } from './storage'
   import CodeBlock from './CodeBlock.svelte'
@@ -46,6 +55,7 @@
     scope = $state(''),
     paths = $state.raw<string[]>([]),
     links = $state.raw<Ref[]>([])
+  let retryable = $state(true)
   let question = $state(''),
     busy = $state(false),
     error = $state(''),
@@ -248,6 +258,7 @@
       mini = browser
     const c = (controller = new AbortController()),
       signal = c.signal
+    retryable = true
     busy = true
     error = ''
     message = 'Preparing request…'
@@ -266,7 +277,7 @@
             {
               settings: cfg,
               stream: (s) => {
-                if (!signal.aborted) partial = s
+                if (!signal.aborted && scrub(s) === s) partial = s
               },
               key: apiKey,
               signal,
@@ -282,11 +293,19 @@
       message = 'Verifying references…'
       const raw = mini && !saved ? fromExcerpt(reply.text, mini.references) : reply.text
       const result = validate(raw, req.registry)
+      if (
+        result.items.some((item) =>
+          [item.fact, item.interpretation, item.title].some((value) => value && scrub(value) !== value),
+        )
+      )
+        throw new BlockedContent(
+          'Answer withheld because it may contain sensitive data. Review the source before trying a different question.',
+        )
       if (!result.items.length)
         throw Error(
           'No supported answer survived source checks. Try a specific file or a narrower question.',
         )
-      if (!result.rejected) w.answers[hash] = raw
+      if (!result.rejected && scrub(raw) === raw) w.answers[hash] = raw
       const refs = Array.from(
         new Map(
           result.items
@@ -327,12 +346,15 @@
       await tick()
       feed?.querySelector('article:last-of-type')?.scrollIntoView({ block: 'start' })
     } catch (e) {
-      if (controller === c)
+      if (controller === c) {
+        retryable = !(e instanceof BlockedContent || e instanceof RateLimit)
+        if (cloud) review = false
         error = signal.aborted
           ? 'Request timed out. Adjust the timeout in settings.'
           : e instanceof SyntaxError
             ? 'Invalid model response. Retry or change models.'
             : String(e)
+      }
     } finally {
       clearTimeout(timeout)
       if (controller === c) {
@@ -534,7 +556,7 @@
     <footer>
       {#if busy && partial}<p class="draft">Provisional · {partial}</p>{/if}
       {#if error}<div class="warn" role="alert">
-          {error}{#if prepared}<button onclick={generate}>Retry</button>{/if}
+          {error}{#if prepared && retryable}<button onclick={generate}>Retry</button>{/if}
         </div>{/if}
       <div role="status">
         {copied ? 'Copied' : busy ? message : preparing ? 'Finding relevant files…' : ''}
@@ -545,7 +567,10 @@
         </details>{/if}
       {#if cloud}<small>
           {online
-            ? 'Google receives the displayed request. Charges may apply.'
+            ? 'Google receives the displayed request. Charges may apply. ' +
+              $geminiAttempts +
+              (settings.cloudLimit ? ' / ' + settings.cloudLimit : '') +
+              ' generation attempts since page load.'
             : 'Cloud requests unavailable offline.'}
         </small>{/if}
       <div class="compose">
@@ -566,6 +591,15 @@
         {#if busy}<button class="warn" onclick={cancel}>Stop</button>{:else}
           <button
             class="primary"
+            aria-label={cloud
+              ? review
+                ? 'Send request to Google'
+                : 'Review'
+              : !settings.model
+                ? 'Settings'
+                : !question.trim() && !hasAnswer
+                  ? 'Generate locally'
+                  : 'Send question'}
             title="Send question"
             disabled={!prompt || (cloud && !online) || (hasAnswer && !question.trim())}
             onclick={generate}
