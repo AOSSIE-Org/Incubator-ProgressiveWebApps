@@ -178,9 +178,9 @@ Name: AOSSIE (Australian Open Source Software Innovation and Education)
 Copy this file into your project's folder and fill in the two lines below. Submitting the
 filled-in copy in a pull request from your GitHub account is your signature.
 
-GitHub username: ________________________
+GitHub username: ManasCodez
 
-Date (YYYY-MM-DD): ________________________
+Date (YYYY-MM-DD): 28 december, 2026
 
 ---
 

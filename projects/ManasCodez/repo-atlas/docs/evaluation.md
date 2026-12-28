@@ -46,3 +46,7 @@ The built-site suite exercises Pocket Notes from 360 × 780 through 1920 × 1080
 See [the paired Ollama study](assistant-study.md) for the actual prompts, answers, excerpt coverage, timings and review notes. Use `OLLAMA_MODEL=qwen3:8b npm run live` after building to capture the assistant in both themes at six viewport sizes. The live suite uses public GitHub fixtures and sends Pocket Notes to loopback Ollama. The deterministic browser tests use mock providers.
 
 The assistant passed the loopback browser test with qwen3:8b and a separate WebLLM run with Qwen2.5-0.5B-Instruct-q4f16_1-MLC online and after an offline reload. The [full graph](ai-flow.png) and [first step](ai-step.png) show the same real Pocket Notes response. The first step links only to README.md. It describes more than the README alone supports, an example of a plausible statement that needs additional source review.
+
+## Single-file Ollama check
+
+On the Pocket Notes notes.ts file alone, qwen3.5:4b consumed 1,024 output tokens with model-default thinking and returned no answer text. The question “How does this work?” with Automatic returned four validated items in 329 tokens. The original Portfolio request was not replayed.

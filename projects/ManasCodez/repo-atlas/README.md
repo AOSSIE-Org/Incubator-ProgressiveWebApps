@@ -1,18 +1,28 @@
-<div align="center">
-<img src="brand/logo.svg" width="74" alt="RepoAtlas navigation mark">
+<div name="readme-top"></div>
+<p align="center">
+  <img src="static/aossie-logo.svg" alt="AOSSIE" width="108">
+  <img src="brand/logo.svg" alt="RepoAtlas" width="94">
+</p>
+<h1 align="center">RepoAtlas</h1>
+<p align="center"><strong>Understand any codebase. Find your first contribution.</strong></p>
+<p align="center">
+  <a href="https://aossie.org/">AOSSIE</a> ·
+  <a href="https://t.me/+bMWGzaMTMa8xN2Ex">Telegram</a> ·
+  <a href="https://x.com/aossie_org">X</a> ·
+  <a href="https://discord.gg/hjUhu33uAn">Discord</a> ·
+  <a href="https://www.linkedin.com/company/aossie/">LinkedIn</a> ·
+  <a href="https://www.youtube.com/@AOSSIE-Org">YouTube</a>
+</p>
 
-# RepoAtlas
+RepoAtlas turns an unfamiliar web project into a dependency map you can explore in your browser. Start with a module, follow an arrow to its source lines and check what a change could affect before you edit a file.
 
-**Understand any codebase. Find your first contribution.**
+**Incubator project · Work in progress**<br>
+[**Open RepoAtlas**](https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/) · [Run locally](#setup) · [Screenshots](#gallery) · [Project status](ProjectStatus.md) · [Privacy](docs/privacy.md)
 
-[Getting started](#getting-started) · [Screenshots](#app-screenshots) · [Architecture](docs/architecture.md) · [Model setup](docs/model-compatibility.md) · [Privacy](docs/privacy.md)
-</div>
+**Demo video** — Recording pending. See the [recording plan](docs/video.md).<br>
+Hosted on GitHub Pages · [Deployment guide](docs/deployment.md)
 
-A first contribution often starts with several open tabs, a stack of imports and a guess about which file matters. RepoAtlas turns HTML, CSS, JavaScript and TypeScript projects into a local, interactive dependency map. Select an arrow to see its source references or the directory convention behind it. Trace which entry points and tests could be affected before you edit a file.
-
-This is an independent [AOSSIE incubator](https://github.com/AOSSIE-Org/Incubator-ProgressiveWebApps) contribution from ManasCodez. **Work in progress.** No public deployment or demonstration video has been published. See the [recording guide](docs/video.md).
-
-## Features
+## 🚀 Features
 
 - Inspect a public GitHub tree at a pinned commit or choose a ZIP, local folder or previously exported JSON workspace. Review the file selection before parsing.
 - Explore the bundled Pocket Notes sample without signing in. It uses the same parser as imported projects.
@@ -23,7 +33,85 @@ This is an independent [AOSSIE incubator](https://github.com/AOSSIE-Org/Incubato
 - Export a versioned JSON workspace, a Markdown inventory, or an SVG, PNG or Mermaid diagram. Sharing offers a link to the application or a public GitHub import.
 - Optionally request explanations from WebLLM, Ollama or Gemini. The map, impact explorer, search and tours work without an AI provider.
 
-## Exploring an application
+## 💻 Tech Stack
+
+| Layer | Implementation |
+| --- | --- |
+| Frontend | Svelte 5, static SvelteKit, TypeScript, Vite, Tailwind CSS and Lucide |
+| Analysis | Babel, HTML and CSS reference readers, Web Workers |
+| Visualisation | Svelte Flow and ELK |
+| Storage | Dexie and IndexedDB for local saves, JSON for portable workspaces |
+| Optional AI | Ollama, WebLLM and Gemini with graph-based retrieval and Zod validation |
+| Testing | Vitest, V8 coverage, Playwright and axe |
+
+The application runs as a static site. It needs no application server or database account. The browser contacts GitHub for public imports and the selected provider for requested inference.
+
+## ✅ Project Checklist
+
+- [x] Local import, dependency inspection, offline workspace and export workflows
+- [x] Desktop and mobile screenshots
+- [x] Documented model selection, request preview and session-only provider keys
+- [x] Versioned [retrieval prompts](src/lib/retrieval.ts), [citation checks](src/lib/ai.ts) and [development history](prompts/)
+- [x] Automated tests and [local model evaluation](docs/assistant-study.md)
+- [ ] Review content moderation, provider quotas and rate-limit handling
+- [ ] Complete independent accessibility, privacy and security reviews
+- [ ] Publish the explainer and add its link to this README and the pull request
+- [x] [Live deployment on GitHub Pages](https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/)
+
+See [known limitations](docs/limitations.md) and [verification status](ProjectStatus.md).
+
+## 🔗 Repository Links
+
+[Incubator](https://github.com/AOSSIE-Org/Incubator-ProgressiveWebApps) · [Contributor fork](https://github.com/ManasCodez/Aossie-Incubator-ProgressiveWebApps) · [Application source](src/) · [Tests](tests/) · [Brand assets](brand/Brand.md)
+
+## 🏗️ Architecture Diagram
+
+```mermaid
+flowchart LR
+  Input[GitHub / ZIP / folder / JSON] --> Preview[File selection or restore]
+  Preview --> Parser[Parser worker]
+  Parser --> Graph[Canonical graph]
+  Graph --> Layout[Layout worker]
+  Layout --> Map[Map and explorer]
+  Graph --> Retrieval[Selected snippets]
+  Retrieval --> Model[Optional inference]
+  Model --> Checks[Citation checks]
+  Checks --> Inspector[Inspector]
+  Graph --> Inspector
+  Map --> Local[IndexedDB / exports]
+```
+
+See [architecture and algorithms](docs/architecture.md), [privacy](docs/privacy.md) and [deployment](docs/deployment.md).
+
+## 🔄 User Flow
+
+```mermaid
+flowchart TD
+  A[Open RepoAtlas] --> B{Choose a starting point}
+  B --> C[Open Pocket Notes]
+  B --> D[Import GitHub, ZIP or folder]
+  B --> E[Restore a workspace]
+  D --> F[Review selected files]
+  F --> G[Explore modules]
+  C --> G
+  E --> G
+  G --> H[Select a file or arrow]
+  H --> I[Inspect source and impact]
+  H --> J[Review an optional AI request]
+  J --> K[Check citations on the map]
+  K --> I
+  I --> L[Bookmark, save or export]
+```
+
+### Key User Journeys
+
+**Trace a feature.** Open Pocket Notes and follow the entry point to the search logic. Select an arrow to open the corresponding import.
+
+**Plan a contribution.** Search for `theme`, inspect its dependents and use the tests to decide what to verify.
+
+**Resume offline.** Save a workspace, reopen it from Recent workspaces and export JSON as a backup.
+
+### Exploring an application
 
 Start in **Overview**. Each card represents a module, including modules with a single file. Numbers on arrows count source references in that direction. The architecture inspector lists frameworks, languages, module sizes, entry points, endpoints, dependency status and cycles.
 
@@ -47,17 +135,28 @@ RepoAtlas checks package dependencies, imports, config filenames and source path
 - The parser distinguishes imports, type imports, re-exports, require calls and dynamic imports. It reads strict JSON `paths` and `baseUrl` settings. Literal root-relative fetch calls and default-imported Axios requests can link to a unique local handler. Computed URLs, rewrites, custom clients and Express runtime routing are outside this analysis.
 - Optional AI explanations use the analysis summary and selected source excerpts. RepoAtlas checks cited paths and line ranges against the supplied excerpts, screens file mentions in prose and labels model claims separately. Model output cannot change the graph.
 
-## Getting started
+<a id="setup"></a>
+## 🍀 Getting Started
 
-Use a recent Node.js release with npm. Tested with Node 26.0.0. Run everything from this project directory.
+### Prerequisites
+
+Install Node.js and npm. Development was tested with Node 26. Use a modern browser. WebGPU is needed only for in-browser inference.
+
+### Installation
+
+From a fresh checkout of the contributor fork, run the following commands. If you already have the project, start with `npm ci` in the folder containing its `package.json`.
 
 ```sh
+git clone https://github.com/ManasCodez/Aossie-Incubator-ProgressiveWebApps.git
+cd Aossie-Incubator-ProgressiveWebApps/projects/ManasCodez/repo-atlas
 npm ci
 npx playwright install chromium
 npm run dev
 ```
 
-Open the local address Vite prints. For installation and offline testing, use the production build.
+Open [localhost:5173](http://localhost:5173/) or the URL Vite prints. Choose **Explore an example**. No API key or environment file is needed. For hosting under a subpath, configure `BASE_PATH` and `SITE_URL` as described in the [deployment guide](docs/deployment.md).
+
+### Production and offline use
 
 ```sh
 npm run build
@@ -86,30 +185,11 @@ Open **Models** and choose a provider. Use **Test & list models** and select a m
 | WebLLM | Choose a model from the installed catalog on a WebGPU device. The first request downloads model files. |
 | Gemini | Enter your own key for this session. Review the displayed prompt before sending it to Google. Charges may apply. |
 
+If Qwen 3.5 returns an empty answer, select **Thinking off** in the assistant settings and retry. **Automatic** already applies this setting to Qwen 3.5.
+
 See [provider instructions](docs/model-compatibility.md) and [evaluation results](docs/evaluation.md). A valid citation establishes that a range exists. Check whether the claim actually follows from it.
 
-## Tech stack and architecture diagram
-
-Svelte 5, static SvelteKit, strict TypeScript, Vite, Tailwind, Lucide and native dialogs. Babel supplies one browser AST for JS, JSX, TS and TSX. JSON and Markdown have lightweight readers. Svelte Flow renders the graph. A typed adjacency index keeps source references on each edge and supplies traversal without a second graph store. ELK runs in a separate worker. Dexie stores opt-in workspaces. Zod validates portable data and model replies.
-
-```mermaid
-flowchart LR
-  Input[GitHub / ZIP / folder / JSON] --> Preview[File selection or restore]
-  Preview --> Parser[Parser worker]
-  Parser --> Graph[Canonical graph]
-  Graph --> Layout[Layout worker]
-  Layout --> Map[Map and explorer]
-  Graph --> Retrieval[Selected snippets]
-  Retrieval --> Model[Optional inference]
-  Model --> Checks[Citation checks]
-  Checks --> Inspector[Inspector]
-  Graph --> Inspector
-  Map --> Local[IndexedDB / exports]
-```
-
-See [architecture and algorithms](docs/architecture.md), [privacy](docs/privacy.md) and [deployment](docs/deployment.md).
-
-## Testing
+### Testing
 
 ```sh
 npm test
@@ -119,38 +199,39 @@ This runs strict checking, Vitest with V8 coverage, a static build and Playwrigh
 
 To repeat the public Next.js checks, run `node --import tsx scripts/next-fixtures.ts` with GitHub access. It reads pinned revisions of [Commerce](https://github.com/vercel/commerce/tree/f7521d57d29f0eb3d23c1399cf9bb299d61fcd21) and the [Postgres auth starter](https://github.com/vercel/nextjs-postgres-auth-starter/tree/fde8ecf1da9337223081f70cf88b420060039d6e) into memory and checks the resulting graph.
 
-## App screenshots
+<a id="gallery"></a>
+## 📱 App Screenshots
 
-Captured from the running app with Chromium. Mobile images use a 390 × 844 viewport.
+![RepoAtlas architecture map and inspector](docs/map.png)
 
-Compare the earlier [welcome page](docs/before/welcome.png), [desktop map](docs/before/map.png) and [mobile inspector](docs/before/mobile-map.png) with the images below. See also the [light theme](docs/light-map.png) and [Commerce overview](docs/commerce.png).
+| Import | Trace an API | Ask RepoAtlas |
+| --- | --- | --- |
+| [![Welcome](docs/welcome.png)](docs/welcome.png) | [![Next.js pages](docs/next-pages.png)](docs/next-pages.png) | [![AI trace](docs/ai-flow.png)](docs/ai-flow.png) |
 
-![Welcome and repository import](docs/welcome.png)
-![Desktop dependency map and explorer](docs/map.png)
-![Shudh-India pages, scripts and stylesheets](docs/static-frontend.png)
-![Next.js architecture with counted module links](docs/next-overview.png)
-![Pages with their direct dependencies](docs/next-pages.png)
+<p align="center">
+<img src="docs/mobile.png" width="245" alt="Mobile import">
+<img src="docs/mobile-map.png" width="245" alt="Mobile file inspector">
+<img src="docs/ai-mobile.png" width="245" alt="Mobile assistant">
+</p>
 
-<img src="docs/next-mobile.png" width="315" alt="API routes with caller context on mobile">
+[Static frontend](docs/static-frontend.png) · [Next.js overview](docs/next-overview.png) · [Light theme](docs/light-map.png) · [Commerce](docs/commerce.png)
 
-<img src="docs/mobile.png" width="315" alt="Mobile repository import"> <img src="docs/mobile-map.png" width="315" alt="Mobile theme file inspector">
-
-## Project checklist and roadmap
-
-- [x] Static build, local parsing, source navigation and offline browser checks
-- [x] Desktop and mobile screenshots, opt-in model controls and source validation
-- [ ] Independent accessibility, privacy and security review
-- [ ] Human-rated model comparisons and additional browser coverage
-- [ ] Contributor review of the unsigned CAA, deployment and demonstration recording
-
-See [known limitations](docs/limitations.md). Priorities include package-aware grouping for large monorepos, additional language parsers, and comparing model explanations with maintainer-reviewed reference answers.
-
-## Contributing
+## 🙌 Contributing
 
 Follow the [contribution guide](https://github.com/AOSSIE-Org/Info/blob/main/CONTRIBUTING.md) and [project instructions](AGENTS.md). Add a failing fixture for a bug, implement the fix and run `npm test`. Inspect visual differences before intentionally updating screenshot baselines. Keep changes inside this project. Disclose AI use and remove private material from prompts. The incubator requires a draft title beginning with `WIP:` while the video is missing.
 
-## Maintainers, credits and license
+Include screenshots, the video link and the AI tools used in the pull request description. Only the contributor can decide whether to sign [CAA.md](CAA.md).
 
-Contributor and project contact · [ManasCodez](https://github.com/ManasCodez). Developed with OpenAI Codex. Thanks to [AOSSIE](https://aossie.org/) for the incubator and the [2027 project brief](https://github.com/AOSSIE-Org/Info/blob/main/Programs/GoogleSummerOfCode/2027/Ideas.md). See [credits](CREDITS.md) and [brand guide](brand/Brand.md).
+## ✨ Maintainers
 
-Copyright AOSSIE · [GNU General Public License v3](LICENSE). Third-party components retain their licenses.
+[ManasCodez](https://github.com/ManasCodez) is the contributor and project contact. See [MAINTAINERS.md](MAINTAINERS.md).
+
+## 📍 License
+
+Copyright © 2026 AOSSIE. RepoAtlas uses the [GNU General Public License v3](LICENSE). See [third-party credits](CREDITS.md).
+
+## 💪 Thanks to All Contributors
+
+Thank you to AOSSIE and everyone who tests a repository, reports an incorrect connection or improves the documentation. Development assistance included OpenAI Codex.
+
+[Back to top](#readme-top)

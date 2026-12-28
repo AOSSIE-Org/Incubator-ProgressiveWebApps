@@ -167,3 +167,22 @@ it('reports worker progress and recovers from invalid archives', async () => {
   )
   expect(Number.isFinite(send.mock.lastCall![0].index.x)).toBe(true)
 })
+
+it('reserves answer space on Qwen 3.5 without overriding explicit thinking choices', async () => {
+  const mock = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => Response.json({ message: { content: 'ok' } }))
+  for (const [model, thinking, expected] of [
+    ['qwen3.5:4b', defaults.thinking, false],
+    ['qwen3.5:4b', 'on', true],
+    ['qwen3.5:4b', 'default', undefined],
+    ['other', defaults.thinking, undefined],
+  ] as const) {
+    await providers.Ollama.generate({ ...opts, settings: { ...defaults, model, thinking } }, 'test')
+    expect(JSON.parse(String(mock.mock.calls.at(-1)![1]?.body)).think).toBe(expected)
+  }
+  mock.mockImplementationOnce(async () =>
+    Response.json({ done_reason: 'length', message: { content: '' } }),
+  )
+  await expect(providers.Ollama.generate(opts, 'test')).rejects.toThrow('output limit')
+})

@@ -80,9 +80,9 @@
       {:else if settings.provider === 'Ollama'}
         <input aria-label="Ollama endpoint" oninput={resetModels} bind:value={settings.endpoint} />
         <select aria-label="Thinking" bind:value={settings.thinking}>
-          <option value="default">Model default thinking</option><option value="off">
-            Thinking off
-          </option><option value="on">Thinking on</option>
+          <option value="auto">Automatic · thinking off for Qwen 3.5</option><option value="default">
+            Model default thinking
+          </option><option value="off"> Thinking off </option><option value="on">Thinking on</option>
         </select>
       {:else}<p>
           Requires WebGPU and several GB of free memory. Generation can download model weights. Exact

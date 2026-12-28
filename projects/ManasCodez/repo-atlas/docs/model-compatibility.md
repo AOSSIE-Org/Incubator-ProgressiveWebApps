@@ -6,7 +6,7 @@ All providers use a bounded context assembled after parsing. A request includes 
 
 Install [Ollama](https://ollama.com/download), start its desktop service or run `ollama serve`, and run `ollama list`. For example, `ollama pull qwen3.5:4b` downloads a model if your machine can accommodate it. Select Ollama, keep `http://localhost:11434` or set an alternative loopback port, then use **Test & list models**. Choose a compatible chat model from the dropdown. Changing the endpoint clears the list.
 
-Discovery uses [GET /api/tags](https://docs.ollama.com/api/tags). Generation uses [POST /api/chat](https://docs.ollama.com/api/chat) with JSON output, one request at a time. Leave thinking on the model default for unknown models. Try off for a supported Qwen model to reserve output for structured answers. Results vary with model, prompt and hardware.
+Discovery uses [GET /api/tags](https://docs.ollama.com/api/tags). Generation uses [POST /api/chat](https://docs.ollama.com/api/chat) with JSON output, one request at a time. Automatic disables thinking for Qwen 3.5 and uses the model default for other families. Explicit choices override this behaviour. Thinking on allows up to 3,072 generated tokens, capped at half the configured context. If the model spends its entire budget before emitting an answer, select Thinking off and retry. Results vary with model, prompt and hardware.
 
 If a terminal connects and your browser cannot, check local network permission and the [Ollama FAQ](https://docs.ollama.com/faq). Set OLLAMA_ORIGINS for the service process to the specific origin, including the port, and restart the service. Use only origins you control. Preserve loopback binding. HTTPS browser policy may still block a local request.
 

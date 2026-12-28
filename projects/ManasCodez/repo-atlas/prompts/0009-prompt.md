@@ -1,3 +1,3 @@
-[https://github.com/Testing-the-best/Shudh-India](https://github.com/Testing-the-best/Shudh-India), read this repo, it gave give output , its only giving the js files not any html or css as the frontend
+only use a single dropdown to select the model here instead of 2 
 
-[Screenshot showed 7 JavaScript files and 0 resolved links.]
+[Screenshot of Model settings showing the same model in two controls.]

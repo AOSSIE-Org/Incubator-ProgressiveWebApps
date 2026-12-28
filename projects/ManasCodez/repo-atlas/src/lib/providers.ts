@@ -3,7 +3,7 @@ export const ModelSettings = z.object({
   provider: z.enum(['Ollama', 'Gemini', 'WebLLM']),
   model: z.string().min(1),
   endpoint: z.string(),
-  thinking: z.enum(['default', 'on', 'off']),
+  thinking: z.enum(['auto', 'default', 'on', 'off']),
   budget: z.number().int().min(3072).max(32768).optional(),
   seconds: z.number().min(5).max(1800),
 })
@@ -12,7 +12,7 @@ export const defaults: Settings = {
   provider: 'Ollama',
   model: '',
   endpoint: 'http://localhost:11434',
-  thinking: 'default',
+  thinking: 'auto',
   budget: 8192,
   seconds: 180,
 }
@@ -95,15 +95,37 @@ const ollama: Provider = {
     return (await request(o, '/api/tags')).models.map((m: { name: string }) => m.name)
   },
   async generate(o, prompt) {
-    const { model, thinking } = o.settings
+    const { model } = o.settings
+    // Qwen 3.5 may spend the entire structured response budget on reasoning.
+    const thinking =
+      o.settings.thinking === 'auto'
+        ? /(?:^|\/)qwen3\.5(?:$|:|-)/i.test(model)
+          ? 'off'
+          : 'default'
+        : o.settings.thinking
     const r = await request(o, '/api/chat', {
       model,
       messages: [{ role: 'user', content: prompt }],
       stream: !!o.stream,
       format: 'json',
       ...(thinking === 'default' ? {} : { think: thinking === 'on' }),
-      options: { temperature: 0, num_ctx: o.settings.budget || 8192, num_predict: 1024 },
+      options: {
+        temperature: 0,
+        num_ctx: o.settings.budget || 8192,
+        num_predict:
+          thinking === 'on' ? Math.min(3072, Math.floor((o.settings.budget || 8192) / 2)) : 1024,
+      },
     })
+    if (!r.message?.content?.trim()) {
+      if (r.done_reason === 'length' || r.eval_count >= 1024)
+        throw Error(
+          'Ollama reached its output limit before answering. ' +
+            (thinking === 'off'
+              ? 'Try a narrower question.'
+              : 'Select Thinking off in AI settings and retry.'),
+        )
+      throw Error('Ollama returned no answer text. Check the selected model and retry.')
+    }
     return {
       text: r.message.content,
       input: r.prompt_eval_count,

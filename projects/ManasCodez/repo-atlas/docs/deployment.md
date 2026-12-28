@@ -1,14 +1,14 @@
 # GitHub Pages
 
-Build a dedicated Pages artifact in the contributor’s own repository. No incubator-level workflow is needed. Replace the example values with the actual HTTPS origin and project slug.
+Build a dedicated Pages artifact in the contributor’s own repository. No incubator-level workflow is needed. The [live RepoAtlas app](https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/) uses the repository subpath below.
 
 ```sh
 npm ci
-export BASE_PATH=/repo-atlas
-export SITE_URL=https://example.github.io/repo-atlas/
+export BASE_PATH=/Aossie-Incubator-ProgressiveWebApps
+export SITE_URL=https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/
 npm run build
-npm run preview
 npm run e2e
+npm run preview
 ```
 
 Use an empty BASE_PATH at a domain root. SITE_URL must end in a slash. It adds the canonical and social URLs and sitemap. Upload only the contents of `build/` as the Pages artifact after authorization. An artifact deployment preserves the `_app` directory. For a branch deployment disable Jekyll with a .nojekyll file in the deployment output. Never copy .env or the working tree.
