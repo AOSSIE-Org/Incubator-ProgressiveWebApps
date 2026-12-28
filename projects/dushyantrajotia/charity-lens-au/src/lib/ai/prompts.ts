@@ -52,9 +52,14 @@ export function buildGroundedPrompt(input: GroundedPromptInput): {
 		`Beneficiaries: ${input.charity.beneficiaries.join('; ') || 'Not specified'}`
 	].join('\n');
 
-	const seifaBlock = input.seifa
-		? `ABS SEIFA 2021 LGA (${input.seifa.lgaName}, ${input.seifa.state}): IRSD Score ${input.seifa.irsdScore} (Decile ${input.seifa.irsdDecile}/10), IRSAD Score ${input.seifa.irsadScore} (Decile ${input.seifa.irsadDecile}/10).`
-		: 'ABS SEIFA LGA context: Not matched locally — insert [VERIFY: local LGA socio-economic data] if needed.';
+	const seifaBlock =
+		input.seifa &&
+		input.seifa.irsdScore !== null &&
+		input.seifa.irsdDecile !== null &&
+		input.seifa.irsadScore !== null &&
+		input.seifa.irsadDecile !== null
+			? `ABS SEIFA 2021 LGA (${input.seifa.lgaName}, ${input.seifa.state}): IRSD Score ${input.seifa.irsdScore} (Decile ${input.seifa.irsdDecile}/10), IRSAD Score ${input.seifa.irsadScore} (Decile ${input.seifa.irsadDecile}/10).`
+			: 'ABS SEIFA LGA context: Not matched or incomplete locally — insert [VERIFY: local LGA socio-economic data] if needed.';
 
 	const ledgerBlock = [
 		`Local Ledger Summary (from user IndexedDB workspace):`,

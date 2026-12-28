@@ -35,14 +35,18 @@ import {
 
 class WorkspaceStore {
 	ready = $state(false);
+	initError = $state<string | null>(null);
 	charities = $state<CharityRecord[]>(SEED_CHARITIES);
 	seifa = $state<SeifaLgaRecord[]>(SEED_SEIFA);
 	activeAbn = $state<string>(SEED_CHARITIES[0].abn);
-	compliance = $state<ComplianceCheckState[]>([]);
-	volunteers = $state<VolunteerEntry[]>([]);
-	donations = $state<DonationEntry[]>([]);
-	grants = $state<GrantEntry[]>([]);
-	aiSettings = $state<AiSettings>({ ...DEFAULT_AI_SETTINGS });
+	allCompliance = $state<ComplianceCheckState[]>([]);
+	allVolunteers = $state<VolunteerEntry[]>([]);
+	allDonations = $state<DonationEntry[]>([]);
+	allGrants = $state<GrantEntry[]>([]);
+	aiSettings = $state<AiSettings>({
+		...DEFAULT_AI_SETTINGS,
+		cloudKeys: { ...DEFAULT_AI_SETTINGS.cloudKeys }
+	});
 
 	activeCharity = $derived.by(
 		() =>
@@ -58,31 +62,67 @@ class WorkspaceStore {
 		)
 	);
 
+	compliance = $derived.by(() =>
+		this.allCompliance.filter((c) => c.charityAbn === this.activeCharity.abn)
+	);
+
+	volunteers = $derived.by(() =>
+		this.allVolunteers.filter((v) => v.charityAbn === this.activeCharity.abn)
+	);
+
+	donations = $derived.by(() =>
+		this.allDonations.filter((d) => d.charityAbn === this.activeCharity.abn)
+	);
+
+	grants = $derived.by(() => this.allGrants.filter((g) => g.charityAbn === this.activeCharity.abn));
+
 	async init(): Promise<void> {
 		if (this.ready || typeof window === 'undefined') return;
-		const [charities, seifa, compliance, volunteers, donations, grants] = await Promise.all([
-			listCharities(),
-			listSeifa(),
-			listComplianceStates(),
-			listVolunteers(),
-			listDonations(),
-			listGrants()
-		]);
-		this.charities = charities;
-		this.seifa = seifa;
-		this.compliance = compliance;
-		this.volunteers = volunteers;
-		this.donations = donations;
-		this.grants = grants;
-		this.aiSettings = loadAiSettings();
+		this.initError = null;
+		try {
+			const [charities, seifa, compliance, volunteers, donations, grants] = await Promise.all([
+				listCharities(),
+				listSeifa(),
+				listComplianceStates(),
+				listVolunteers(),
+				listDonations(),
+				listGrants()
+			]);
+			this.charities = charities;
+			this.seifa = seifa;
+			this.aiSettings = loadAiSettings();
 
-		const savedAbn = getActiveAbn();
-		if (savedAbn && charities.some((c) => c.abn === savedAbn)) {
-			this.activeAbn = savedAbn;
-		} else if (charities[0]) {
-			this.activeAbn = charities[0].abn;
+			const savedAbn = getActiveAbn();
+			if (savedAbn && charities.some((c) => c.abn === savedAbn)) {
+				this.activeAbn = savedAbn;
+			} else if (charities[0]) {
+				this.selectCharity(charities[0].abn);
+			}
+
+			const targetAbn = this.activeCharity.abn;
+			this.allCompliance = compliance.map((c) => ({
+				...c,
+				charityAbn: c.charityAbn || targetAbn,
+				id: c.id || `${c.charityAbn || targetAbn}:${c.ruleId}`
+			}));
+			this.allVolunteers = volunteers.map((v) => ({
+				...v,
+				charityAbn: v.charityAbn || targetAbn
+			}));
+			this.allDonations = donations.map((d) => ({
+				...d,
+				charityAbn: d.charityAbn || targetAbn
+			}));
+			this.allGrants = grants.map((g) => ({
+				...g,
+				charityAbn: g.charityAbn || targetAbn
+			}));
+			this.ready = true;
+		} catch (err) {
+			this.initError =
+				err instanceof Error ? err.message : 'Failed to load local IndexedDB workspace.';
+			throw err;
 		}
-		this.ready = true;
 	}
 
 	async reloadFromDb(): Promise<void> {
@@ -111,54 +151,61 @@ class WorkspaceStore {
 		status: ComplianceStatus,
 		evidenceNote: string
 	): Promise<void> {
+		const charityAbn = this.activeCharity.abn;
+		const id = `${charityAbn}:${ruleId}`;
 		const item: ComplianceCheckState = {
+			id,
+			charityAbn,
 			ruleId,
 			status,
 			evidenceNote,
 			updatedAt: new Date().toISOString()
 		};
 		await saveComplianceState(item);
-		const idx = this.compliance.findIndex((c) => c.ruleId === ruleId);
+		const idx = this.allCompliance.findIndex((c) => c.id === id);
 		if (idx >= 0) {
-			this.compliance[idx] = item;
+			this.allCompliance[idx] = item;
 		} else {
-			this.compliance = [...this.compliance, item];
+			this.allCompliance = [...this.allCompliance, item];
 		}
 	}
 
-	async addVolunteer(entry: VolunteerEntry): Promise<void> {
-		await saveVolunteer(entry);
-		this.volunteers = [entry, ...this.volunteers];
+	async addVolunteer(entry: Omit<VolunteerEntry, 'charityAbn'>): Promise<void> {
+		const scoped: VolunteerEntry = { ...entry, charityAbn: this.activeCharity.abn };
+		await saveVolunteer(scoped);
+		this.allVolunteers = [scoped, ...this.allVolunteers];
 	}
 
 	async removeVolunteer(id: string): Promise<void> {
 		await deleteVolunteer(id);
-		this.volunteers = this.volunteers.filter((v) => v.id !== id);
+		this.allVolunteers = this.allVolunteers.filter((v) => v.id !== id);
 	}
 
-	async addDonation(entry: DonationEntry): Promise<void> {
-		await saveDonation(entry);
-		this.donations = [entry, ...this.donations];
+	async addDonation(entry: Omit<DonationEntry, 'charityAbn'>): Promise<void> {
+		const scoped: DonationEntry = { ...entry, charityAbn: this.activeCharity.abn };
+		await saveDonation(scoped);
+		this.allDonations = [scoped, ...this.allDonations];
 	}
 
 	async removeDonation(id: string): Promise<void> {
 		await deleteDonation(id);
-		this.donations = this.donations.filter((d) => d.id !== id);
+		this.allDonations = this.allDonations.filter((d) => d.id !== id);
 	}
 
-	async addGrant(entry: GrantEntry): Promise<void> {
-		await saveGrant(entry);
-		this.grants = [entry, ...this.grants];
+	async addGrant(entry: Omit<GrantEntry, 'charityAbn'>): Promise<void> {
+		const scoped: GrantEntry = { ...entry, charityAbn: this.activeCharity.abn };
+		await saveGrant(scoped);
+		this.allGrants = [scoped, ...this.allGrants];
 	}
 
 	async updateGrant(entry: GrantEntry): Promise<void> {
 		await saveGrant(entry);
-		this.grants = this.grants.map((g) => (g.id === entry.id ? entry : g));
+		this.allGrants = this.allGrants.map((g) => (g.id === entry.id ? entry : g));
 	}
 
 	async removeGrant(id: string): Promise<void> {
 		await deleteGrant(id);
-		this.grants = this.grants.filter((g) => g.id !== id);
+		this.allGrants = this.allGrants.filter((g) => g.id !== id);
 	}
 
 	updateAiSettings(next: AiSettings): void {
@@ -167,17 +214,22 @@ class WorkspaceStore {
 	}
 
 	async loadDemoScenario(): Promise<void> {
+		const charityAbn = this.activeCharity.abn;
 		for (const item of DEMO_COMPLIANCE) {
-			await saveComplianceState(item);
+			await saveComplianceState({
+				...item,
+				charityAbn,
+				id: `${charityAbn}:${item.ruleId}`
+			});
 		}
 		for (const v of DEMO_VOLUNTEERS) {
-			await saveVolunteer(v);
+			await saveVolunteer({ ...v, id: `${charityAbn}:${v.id}`, charityAbn });
 		}
 		for (const d of DEMO_DONATIONS) {
-			await saveDonation(d);
+			await saveDonation({ ...d, id: `${charityAbn}:${d.id}`, charityAbn });
 		}
 		for (const g of DEMO_GRANTS) {
-			await saveGrant(g);
+			await saveGrant({ ...g, id: `${charityAbn}:${g.id}`, charityAbn });
 		}
 		await this.reloadFromDb();
 	}

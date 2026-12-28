@@ -7,21 +7,46 @@
 	const rules = $derived(getApplicableRules(workspace.activeCharity));
 	const tier = $derived(SIZE_TIER_THRESHOLDS[workspace.activeCharity.charitySize]);
 
+	let pendingEdits = $state<Record<string, { status: ComplianceStatus; evidenceNote: string }>>({});
+	let saveErrors = $state<Record<string, string>>({});
+
 	function getStateForRule(ruleId: string) {
-		return (
-			workspace.compliance.find((c) => c.ruleId === ruleId) ?? {
-				ruleId,
-				status: 'todo' as ComplianceStatus,
-				evidenceNote: '',
-				updatedAt: ''
-			}
-		);
+		const pending = pendingEdits[ruleId];
+		if (pending) return pending;
+		const saved = workspace.compliance.find((c) => c.ruleId === ruleId);
+		return {
+			status: saved?.status ?? 'todo',
+			evidenceNote: saved?.evidenceNote ?? ''
+		};
 	}
 
 	const doneCount = $derived(rules.filter((r) => getStateForRule(r.id).status === 'done').length);
 
-	async function updateRule(ruleId: string, status: ComplianceStatus, evidenceNote: string) {
-		await workspace.setCompliance(ruleId, status, evidenceNote);
+	async function persistRule(ruleId: string, status: ComplianceStatus, evidenceNote: string) {
+		pendingEdits = { ...pendingEdits, [ruleId]: { status, evidenceNote } };
+		const nextErrors = { ...saveErrors };
+		delete nextErrors[ruleId];
+		saveErrors = nextErrors;
+
+		try {
+			await workspace.setCompliance(ruleId, status, evidenceNote);
+			const nextPending = { ...pendingEdits };
+			delete nextPending[ruleId];
+			pendingEdits = nextPending;
+		} catch (err) {
+			saveErrors = {
+				...saveErrors,
+				[ruleId]: err instanceof Error ? err.message : 'Failed to save to IndexedDB. Click Retry.'
+			};
+		}
+	}
+
+	async function toggleBrc(e: Event) {
+		const checked = (e.target as HTMLInputElement).checked;
+		await workspace.upsertCustomCharity({
+			...workspace.activeCharity,
+			isBasicReligiousCharity: checked
+		});
 	}
 
 	function printCompliancePack() {
@@ -35,9 +60,8 @@
 			<div>
 				<h1 class="text-xl font-bold text-slate-900">ACNC Compliance &amp; Governance Checklist</h1>
 				<p class="mt-1 text-xs text-slate-600">
-					Tailored deterministically for <strong class="text-slate-900">
-						{workspace.activeCharity.legalName}
-					</strong>
+					Tailored deterministically for
+					<strong class="text-slate-900">{workspace.activeCharity.legalName}</strong>
 					(ABN {formatAbn(workspace.activeCharity.abn)}) · Size tier:
 					<strong class="text-teal-800">{workspace.activeCharity.charitySize}</strong>
 				</p>
@@ -63,6 +87,15 @@
 			<p class="font-semibold text-slate-900">{tier.revenueLabel}</p>
 			<p class="mt-1">{tier.aisRequirement}</p>
 			<p class="mt-0.5 text-slate-600">{tier.financialReportRequirement}</p>
+			<label class="no-print mt-2.5 flex items-center gap-2 text-xs font-medium text-slate-800">
+				<input
+					type="checkbox"
+					checked={Boolean(workspace.activeCharity.isBasicReligiousCharity)}
+					onchange={toggleBrc}
+				/>
+				Basic Religious Charity (exempt from ACNC Governance Standards &amp; annual financial reports;
+				AIS still required)
+			</label>
 		</div>
 	</section>
 
@@ -97,7 +130,7 @@
 						aria-label={`Status for ${rule.title}`}
 						value={getStateForRule(rule.id).status}
 						onchange={(e) =>
-							updateRule(
+							persistRule(
 								rule.id,
 								(e.target as HTMLSelectElement).value as ComplianceStatus,
 								getStateForRule(rule.id).evidenceNote
@@ -119,8 +152,17 @@
 						<input
 							type="text"
 							value={getStateForRule(rule.id).evidenceNote}
+							oninput={(e) => {
+								pendingEdits = {
+									...pendingEdits,
+									[rule.id]: {
+										status: getStateForRule(rule.id).status,
+										evidenceNote: (e.target as HTMLInputElement).value
+									}
+								};
+							}}
 							onchange={(e) =>
-								updateRule(
+								persistRule(
 									rule.id,
 									getStateForRule(rule.id).status,
 									(e.target as HTMLInputElement).value
@@ -129,6 +171,26 @@
 							class="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"
 						/>
 					</label>
+					{#if saveErrors[rule.id]}
+						<div
+							role="alert"
+							class="mt-2 flex items-center justify-between gap-2 rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-800 ring-1 ring-red-200"
+						>
+							<span>Unsaved: {saveErrors[rule.id]}</span>
+							<button
+								type="button"
+								onclick={() =>
+									persistRule(
+										rule.id,
+										getStateForRule(rule.id).status,
+										getStateForRule(rule.id).evidenceNote
+									)}
+								class="rounded bg-red-800 px-2 py-0.5 font-semibold text-white hover:bg-red-900"
+							>
+								Retry
+							</button>
+						</div>
+					{/if}
 				</div>
 			</article>
 		{/each}

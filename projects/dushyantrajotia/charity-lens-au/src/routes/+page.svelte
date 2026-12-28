@@ -18,6 +18,7 @@
 	let customState = $state<AustralianState>('NSW');
 	let customPostcode = $state('');
 	let customOverseas = $state(false);
+	let customBrc = $state(false);
 	let customError = $state('');
 
 	const filteredCharities = $derived.by(() => {
@@ -55,10 +56,13 @@
 			: { valid: false, text: `Invalid ABN checksum (${formatAbn(digits)}) — check digits.` };
 	});
 
-	const applicableRulesCount = $derived(getApplicableRules(workspace.activeCharity).length);
-	const completedRulesCount = $derived(
-		workspace.compliance.filter((c) => c.status === 'done').length
-	);
+	const applicableRules = $derived(getApplicableRules(workspace.activeCharity));
+	const applicableRulesCount = $derived(applicableRules.length);
+	const completedRulesCount = $derived.by(() => {
+		const applicableIds = new Set(applicableRules.map((r) => r.id));
+		return workspace.compliance.filter((c) => c.status === 'done' && applicableIds.has(c.ruleId))
+			.length;
+	});
 	const totalVolunteerHours = $derived(workspace.volunteers.reduce((sum, v) => sum + v.hours, 0));
 
 	async function saveCustomCharityProfile(e: Event) {
@@ -87,6 +91,7 @@
 			website: '',
 			operatingStates: [customState],
 			operatesOverseas: customOverseas,
+			isBasicReligiousCharity: customBrc,
 			purposes: ['Community / Not-for-Profit Operations'],
 			beneficiaries: ['General community in Australia'],
 			pbi: false,
@@ -100,6 +105,8 @@
 		customName = '';
 		customTown = '';
 		customPostcode = '';
+		customOverseas = false;
+		customBrc = false;
 	}
 </script>
 
@@ -245,6 +252,10 @@
 					<label class="flex items-center gap-2 text-xs text-slate-700">
 						<input type="checkbox" bind:checked={customOverseas} />
 						Operates or sends funds/volunteers outside Australia (External Conduct Standards apply)
+					</label>
+					<label class="flex items-center gap-2 text-xs text-slate-700">
+						<input type="checkbox" bind:checked={customBrc} />
+						Basic Religious Charity (exempt from ACNC Governance Standards &amp; financial reports)
 					</label>
 					<button
 						type="submit"
@@ -408,13 +419,19 @@
 						<div class="rounded-lg bg-slate-50 p-2.5 ring-1 ring-slate-200">
 							<div class="text-slate-500">IRSD Score / Decile</div>
 							<div class="mt-0.5 text-sm font-bold text-slate-900">
-								{workspace.activeSeifa.irsdScore} · Decile {workspace.activeSeifa.irsdDecile}/10
+								{workspace.activeSeifa.irsdScore ?? 'N/A'} ·
+								{workspace.activeSeifa.irsdDecile !== null
+									? `Decile ${workspace.activeSeifa.irsdDecile}/10`
+									: 'Unavailable'}
 							</div>
 						</div>
 						<div class="rounded-lg bg-slate-50 p-2.5 ring-1 ring-slate-200">
 							<div class="text-slate-500">IRSAD Score / Decile</div>
 							<div class="mt-0.5 text-sm font-bold text-slate-900">
-								{workspace.activeSeifa.irsadScore} · Decile {workspace.activeSeifa.irsadDecile}/10
+								{workspace.activeSeifa.irsadScore ?? 'N/A'} ·
+								{workspace.activeSeifa.irsadDecile !== null
+									? `Decile ${workspace.activeSeifa.irsadDecile}/10`
+									: 'Unavailable'}
 							</div>
 						</div>
 					</div>

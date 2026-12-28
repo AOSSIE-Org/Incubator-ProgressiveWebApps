@@ -104,13 +104,33 @@ async function runOllama(
 	};
 }
 
+function validateCloudEndpoint(raw: string): string {
+	const trimmed = raw.trim() || 'https://api.openai.com/v1/chat/completions';
+	let parsed: URL;
+	try {
+		parsed = new URL(trimmed);
+	} catch {
+		throw new Error('Invalid OpenAI-compatible endpoint URL.');
+	}
+	const isLoopback =
+		parsed.hostname === 'localhost' ||
+		parsed.hostname === '127.0.0.1' ||
+		parsed.hostname === '[::1]';
+	if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && isLoopback)) {
+		return parsed.toString();
+	}
+	throw new Error(
+		'Cloud BYOK endpoint must use HTTPS (plain HTTP is allowed only for localhost / 127.0.0.1).'
+	);
+}
+
 async function runCloudByok(
 	settings: AiSettings,
 	systemPrompt: string,
 	userPrompt: string,
 	onProgress?: (msg: string) => void
 ): Promise<AiCompletionResult> {
-	const key = settings.cloudApiKey.trim();
+	const key = (settings.cloudKeys?.[settings.cloudKind] ?? settings.cloudApiKey ?? '').trim();
 	if (!key) {
 		throw new Error('Please enter your own API key (BYOK) before running a cloud model.');
 	}
@@ -166,7 +186,7 @@ async function runCloudByok(
 	}
 
 	// OpenAI-compatible (OpenAI, OpenRouter, Groq, etc.)
-	const endpoint = settings.cloudEndpoint.trim() || 'https://api.openai.com/v1/chat/completions';
+	const endpoint = validateCloudEndpoint(settings.cloudEndpoint);
 	const model = settings.cloudModel || 'gpt-4o-mini';
 	const res = await fetch(endpoint, {
 		method: 'POST',

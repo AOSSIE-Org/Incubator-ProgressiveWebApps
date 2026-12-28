@@ -15,6 +15,8 @@
 	let usedProvider = $state('');
 	let running = $state(false);
 	let showPromptPreview = $state(false);
+	let requestSeq = 0;
+	let submittedPrompt = $state<{ systemPrompt: string; userPrompt: string } | null>(null);
 
 	const builtPrompt = $derived(
 		buildGroundedPrompt({
@@ -29,6 +31,7 @@
 			roughNotes
 		})
 	);
+	const previewPrompt = $derived(submittedPrompt ?? builtPrompt);
 
 	function updateMode(mode: AiProviderMode) {
 		workspace.updateAiSettings({ ...workspace.aiSettings, mode });
@@ -49,33 +52,81 @@
 				model: 'claude-3-5-haiku-latest'
 			}
 		};
+		const nextKeys = {
+			...(workspace.aiSettings.cloudKeys ?? { openai: '', gemini: '', anthropic: '' })
+		};
 		workspace.updateAiSettings({
 			...workspace.aiSettings,
 			cloudKind,
 			cloudEndpoint: defaults[cloudKind].endpoint,
-			cloudModel: defaults[cloudKind].model
+			cloudModel: defaults[cloudKind].model,
+			cloudKeys: nextKeys,
+			cloudApiKey: nextKeys[cloudKind] ?? ''
+		});
+	}
+
+	function updateCloudEndpoint(nextEndpoint: string) {
+		const prevEndpoint = workspace.aiSettings.cloudEndpoint;
+		const nextKeys = {
+			...(workspace.aiSettings.cloudKeys ?? { openai: '', gemini: '', anthropic: '' })
+		};
+		if (nextEndpoint.trim() !== prevEndpoint.trim()) {
+			nextKeys.openai = '';
+		}
+		workspace.updateAiSettings({
+			...workspace.aiSettings,
+			cloudEndpoint: nextEndpoint,
+			cloudKeys: nextKeys,
+			cloudApiKey: nextKeys.openai
+		});
+	}
+
+	function updateCloudApiKey(nextKey: string) {
+		const nextKeys = {
+			...(workspace.aiSettings.cloudKeys ?? { openai: '', gemini: '', anthropic: '' }),
+			[workspace.aiSettings.cloudKind]: nextKey
+		};
+		workspace.updateAiSettings({
+			...workspace.aiSettings,
+			cloudKeys: nextKeys,
+			cloudApiKey: nextKey
 		});
 	}
 
 	async function runDraft() {
+		const seq = ++requestSeq;
+		const capturedPrompt = { ...builtPrompt };
+		const capturedSettings = {
+			...workspace.aiSettings,
+			cloudKeys: {
+				...(workspace.aiSettings.cloudKeys ?? { openai: '', gemini: '', anthropic: '' })
+			}
+		};
 		running = true;
 		errorText = '';
+		submittedPrompt = capturedPrompt;
 		statusText = 'Preparing grounded prompt...';
 		try {
 			const res = await generateGroundedDraft(
-				workspace.aiSettings,
-				builtPrompt.systemPrompt,
-				builtPrompt.userPrompt,
-				(msg) => (statusText = msg)
+				capturedSettings,
+				capturedPrompt.systemPrompt,
+				capturedPrompt.userPrompt,
+				(msg) => {
+					if (seq === requestSeq) statusText = msg;
+				}
 			);
+			if (seq !== requestSeq) return;
 			outputText = res.text;
 			usedProvider = res.providerLabel;
 			statusText = 'Draft ready.';
 		} catch (err) {
+			if (seq !== requestSeq) return;
 			errorText = err instanceof Error ? err.message : String(err);
 			statusText = '';
 		} finally {
-			running = false;
+			if (seq === requestSeq) {
+				running = false;
+			}
 		}
 	}
 
@@ -207,15 +258,11 @@
 					</label>
 					{#if workspace.aiSettings.cloudKind === 'openai'}
 						<label class="block">
-							<span class="text-slate-600">Chat Completions Endpoint</span>
+							<span class="text-slate-600">Chat Completions Endpoint (HTTPS or localhost)</span>
 							<input
 								type="url"
 								value={workspace.aiSettings.cloudEndpoint}
-								onchange={(e) =>
-									workspace.updateAiSettings({
-										...workspace.aiSettings,
-										cloudEndpoint: (e.target as HTMLInputElement).value
-									})}
+								onchange={(e) => updateCloudEndpoint((e.target as HTMLInputElement).value)}
 								class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
 							/>
 						</label>
@@ -234,15 +281,14 @@
 						/>
 					</label>
 					<label class="block">
-						<span class="text-slate-600">Your API Key (stored in localStorage only)</span>
+						<span class="text-slate-600">
+							Your {workspace.aiSettings.cloudKind.toUpperCase()} API Key (stored in localStorage only)
+						</span>
 						<input
 							type="password"
-							value={workspace.aiSettings.cloudApiKey}
-							onchange={(e) =>
-								workspace.updateAiSettings({
-									...workspace.aiSettings,
-									cloudApiKey: (e.target as HTMLInputElement).value
-								})}
+							value={workspace.aiSettings.cloudKeys?.[workspace.aiSettings.cloudKind] ??
+								workspace.aiSettings.cloudApiKey}
+							onchange={(e) => updateCloudApiKey((e.target as HTMLInputElement).value)}
 							placeholder="Paste your own key..."
 							class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
 						/>
@@ -333,10 +379,14 @@
 
 			{#if showPromptPreview}
 				<div class="rounded-xl bg-slate-900 p-3 text-[11px] text-slate-100">
-					<div class="mb-1 font-semibold text-amber-300">Exact Grounded Prompt Sent to Model:</div>
-					<pre class="max-h-60 overflow-auto whitespace-pre-wrap">{builtPrompt.systemPrompt}
+					<div class="mb-1 font-semibold text-amber-300">
+						{submittedPrompt
+							? 'Captured Prompt Submitted for This Draft:'
+							: 'Live Grounded Prompt Preview:'}
+					</div>
+					<pre class="max-h-60 overflow-auto whitespace-pre-wrap">{previewPrompt.systemPrompt}
 
-{builtPrompt.userPrompt}</pre>
+{previewPrompt.userPrompt}</pre>
 				</div>
 			{/if}
 

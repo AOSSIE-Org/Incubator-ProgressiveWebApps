@@ -20,6 +20,7 @@ export interface CharityRecord {
 	pbi: boolean;
 	hpc: boolean;
 	lgaName?: string;
+	isBasicReligiousCharity?: boolean;
 	source: 'seed' | 'imported';
 }
 
@@ -27,12 +28,12 @@ export interface SeifaLgaRecord {
 	lgaCode: string;
 	lgaName: string;
 	state: string;
-	irsdScore: number;
-	irsdDecile: number;
-	irsadScore: number;
-	irsadDecile: number;
-	ierDecile?: number;
-	ieoDecile?: number;
+	irsdScore: number | null;
+	irsdDecile: number | null;
+	irsadScore: number | null;
+	irsadDecile: number | null;
+	ierDecile?: number | null;
+	ieoDecile?: number | null;
 	postcodes: string[];
 	notes?: string;
 }
@@ -51,6 +52,8 @@ export interface ComplianceRule {
 }
 
 export interface ComplianceCheckState {
+	id: string;
+	charityAbn: string;
 	ruleId: string;
 	status: ComplianceStatus;
 	evidenceNote: string;
@@ -59,6 +62,7 @@ export interface ComplianceCheckState {
 
 export interface VolunteerEntry {
 	id: string;
+	charityAbn: string;
 	date: string;
 	volunteerName: string;
 	role: string;
@@ -69,6 +73,7 @@ export interface VolunteerEntry {
 
 export interface DonationEntry {
 	id: string;
+	charityAbn: string;
 	date: string;
 	donorOrSource: string;
 	kind: 'cash' | 'in_kind' | 'grant_receipt';
@@ -80,6 +85,7 @@ export interface DonationEntry {
 
 export interface GrantEntry {
 	id: string;
+	charityAbn: string;
 	title: string;
 	funder: string;
 	jurisdiction: 'Federal' | AustralianState | 'Philanthropic' | 'Local Council';
@@ -104,6 +110,7 @@ export interface AiSettings {
 	cloudEndpoint: string;
 	cloudModel: string;
 	cloudApiKey: string;
+	cloudKeys: Record<CloudProviderKind, string>;
 }
 
 export interface WorkspaceBackup {

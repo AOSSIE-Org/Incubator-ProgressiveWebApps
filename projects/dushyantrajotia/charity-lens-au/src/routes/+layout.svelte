@@ -17,6 +17,7 @@
 	let isOnline = $state(true);
 	let installPrompt = $state<BeforeInstallPromptEvent | null>(null);
 	let shareToast = $state('');
+	let initFailed = $state<string | null>(null);
 
 	const navLinks = [
 		{ path: '/' as const, label: 'Lookup & Context' },
@@ -26,8 +27,18 @@
 		{ path: '/data' as const, label: 'Open Data' }
 	];
 
+	async function initializeWorkspace() {
+		initFailed = null;
+		try {
+			await workspace.init();
+		} catch (err) {
+			initFailed =
+				err instanceof Error ? err.message : 'Could not open local browser storage (IndexedDB).';
+		}
+	}
+
 	onMount(() => {
-		void workspace.init();
+		void initializeWorkspace();
 		isOnline = navigator.onLine;
 
 		const handleOnline = () => {
@@ -150,6 +161,24 @@
 	</header>
 
 	<main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+		{#if initFailed}
+			<div
+				role="alert"
+				class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
+			>
+				<div>
+					<strong>Local Workspace Storage Unavailable:</strong>
+					{initFailed}
+				</div>
+				<button
+					type="button"
+					onclick={initializeWorkspace}
+					class="rounded-lg bg-red-800 px-3 py-1.5 font-semibold text-white hover:bg-red-900"
+				>
+					Retry
+				</button>
+			</div>
+		{/if}
 		{@render children()}
 	</main>
 

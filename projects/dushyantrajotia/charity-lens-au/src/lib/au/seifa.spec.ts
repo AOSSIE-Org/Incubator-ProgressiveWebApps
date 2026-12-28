@@ -22,4 +22,23 @@ describe('ABS SEIFA LGA parser and matcher', () => {
 		expect(match?.lgaName).toBe('Brimbank');
 		expect(interpretDecile(match?.irsdDecile ?? 5)).toContain('Bottom 20%');
 	});
+
+	it('keeps missing metrics null and avoids ambiguous postcode or substring matches', () => {
+		const csv = [
+			'LGA_CODE_2021,LGA_NAME_2021,State,IRSD_Score,IRSD_Decile,IRSAD_Score,IRSAD_Decile,Postcodes',
+			'10001,North Sydney,NSW,,,,,2000',
+			'10002,Sydney,NSW,1050,9,1080,10,2000'
+		].join('\n');
+
+		const rows = parseSeifaCsv(csv);
+		expect(rows[0].irsdScore).toBeNull();
+		expect(rows[0].irsdDecile).toBeNull();
+
+		// Ambiguous shared postcode without matching LGA returns null
+		expect(matchSeifaForCharity('2000', undefined, '', rows)).toBeNull();
+		// Exact LGA disambiguates shared postcode
+		expect(matchSeifaForCharity('2000', 'Sydney', 'Sydney', rows)?.lgaName).toBe('Sydney');
+		// Exact name beats earlier substring match
+		expect(matchSeifaForCharity('', undefined, 'Sydney', rows)?.lgaName).toBe('Sydney');
+	});
 });

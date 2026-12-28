@@ -8,13 +8,28 @@ function normalizeCol(h: string): string {
 		.replace(/[^a-z0-9]+/g, '_');
 }
 
-function toNumber(v: string | undefined, fallback = 0): number {
-	if (!v) return fallback;
-	const n = Number(v.replace(/,/g, '').trim());
-	return Number.isFinite(n) ? n : fallback;
+function normalizeName(name: string): string {
+	return name.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-export function interpretDecile(decile: number): string {
+function toNullableScore(v: string | undefined): number | null {
+	if (!v) return null;
+	const cleaned = v.replace(/,/g, '').trim();
+	if (!cleaned) return null;
+	const n = Number(cleaned);
+	return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function toNullableDecile(v: string | undefined): number | null {
+	if (!v) return null;
+	const cleaned = v.replace(/,/g, '').trim();
+	if (!cleaned) return null;
+	const n = Number(cleaned);
+	return Number.isInteger(n) && n >= 1 && n <= 10 ? n : null;
+}
+
+export function interpretDecile(decile: number | null): string {
+	if (decile === null) return 'SEIFA decile unavailable — verify against ABS SEIFA 2021 tables.';
 	if (decile <= 2) return 'High socio-economic disadvantage (Bottom 20% nationally)';
 	if (decile <= 4) return 'Above-average socio-economic disadvantage (Deciles 3–4)';
 	if (decile <= 6) return 'Middle socio-economic band (Deciles 5–6)';
@@ -67,12 +82,12 @@ export function parseSeifaCsv(csvText: string): SeifaLgaRecord[] {
 			lgaCode,
 			lgaName,
 			state: get(row, 'state', 'state_territory').toUpperCase(),
-			irsdScore: toNumber(get(row, 'irsd_score', 'irsd___score', 'score')),
-			irsdDecile: toNumber(get(row, 'irsd_decile', 'irsd_australia_decile', 'decile')),
-			irsadScore: toNumber(get(row, 'irsad_score', 'irsad___score')),
-			irsadDecile: toNumber(get(row, 'irsad_decile', 'irsad_australia_decile')),
-			ierDecile: toNumber(get(row, 'ier_decile', 'ier_australia_decile')) || undefined,
-			ieoDecile: toNumber(get(row, 'ieo_decile', 'ieo_australia_decile')) || undefined,
+			irsdScore: toNullableScore(get(row, 'irsd_score', 'irsd___score', 'score')),
+			irsdDecile: toNullableDecile(get(row, 'irsd_decile', 'irsd_australia_decile', 'decile')),
+			irsadScore: toNullableScore(get(row, 'irsad_score', 'irsad___score')),
+			irsadDecile: toNullableDecile(get(row, 'irsad_decile', 'irsad_australia_decile')),
+			ierDecile: toNullableDecile(get(row, 'ier_decile', 'ier_australia_decile')),
+			ieoDecile: toNullableDecile(get(row, 'ieo_decile', 'ieo_australia_decile')),
 			postcodes
 		});
 	}
@@ -87,15 +102,37 @@ export function matchSeifaForCharity(
 	seifaRecords: SeifaLgaRecord[]
 ): SeifaLgaRecord | null {
 	const cleanPostcode = postcode.trim();
+	const normalizedCandidate = normalizeName(lgaName || townCity);
+
 	if (cleanPostcode) {
-		const byPostcode = seifaRecords.find((s) => s.postcodes.includes(cleanPostcode));
-		if (byPostcode) return byPostcode;
+		const postcodeMatches = seifaRecords.filter((s) => s.postcodes.includes(cleanPostcode));
+		if (postcodeMatches.length === 1) {
+			return postcodeMatches[0];
+		}
+		if (postcodeMatches.length > 1 && normalizedCandidate) {
+			const exact = postcodeMatches.filter((s) => normalizeName(s.lgaName) === normalizedCandidate);
+			if (exact.length === 1) return exact[0];
+		}
+		if (postcodeMatches.length > 1) {
+			return null;
+		}
 	}
 
-	const candidate = (lgaName || townCity).trim().toLowerCase();
-	if (candidate) {
-		const byName = seifaRecords.find((s) => s.lgaName.toLowerCase().includes(candidate));
-		if (byName) return byName;
+	if (normalizedCandidate) {
+		const exactMatches = seifaRecords.filter(
+			(s) => normalizeName(s.lgaName) === normalizedCandidate
+		);
+		if (exactMatches.length === 1) {
+			return exactMatches[0];
+		}
+		if (exactMatches.length === 0) {
+			const partialMatches = seifaRecords.filter((s) =>
+				normalizeName(s.lgaName).includes(normalizedCandidate)
+			);
+			if (partialMatches.length === 1) {
+				return partialMatches[0];
+			}
+		}
 	}
 
 	return null;

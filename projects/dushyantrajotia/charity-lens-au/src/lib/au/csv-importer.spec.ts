@@ -26,4 +26,18 @@ describe('ACNC CSV importer', () => {
 		expect(result.records[1].operatesOverseas).toBe(true);
 		expect(result.records[1].operatingStates).toEqual(['VIC']);
 	});
+
+	it('maps official ACNC Promoting_or_protecting_human_rights and reconciliation double-underscore headers', () => {
+		const csv = [
+			'ABN,Charity_Legal_Name,Promoting_or_protecting_human_rights,Promoting_reconciliation__mutual_respect_and_tolerance',
+			'51800000291,Rights & Reconciliation Demo,Y,Y'
+		].join('\n');
+
+		const result = parseAcncCsv(csv);
+		expect(result.records).toHaveLength(1);
+		expect(result.records[0].purposes).toContain('Promoting or protecting human rights');
+		expect(result.records[0].purposes).toContain(
+			'Promoting reconciliation, mutual respect and tolerance'
+		);
+	});
 });

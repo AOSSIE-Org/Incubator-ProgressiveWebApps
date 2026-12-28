@@ -176,9 +176,15 @@ export const COMPLIANCE_RULES: ComplianceRule[] = [
 ];
 
 export function getApplicableRules(
-	charity: Pick<CharityRecord, 'charitySize' | 'operatesOverseas'>
+	charity: Pick<CharityRecord, 'charitySize' | 'operatesOverseas' | 'isBasicReligiousCharity'>
 ): ComplianceRule[] {
 	return COMPLIANCE_RULES.filter((rule) => {
+		if (
+			charity.isBasicReligiousCharity &&
+			(rule.category === 'financial' || rule.category === 'governance')
+		) {
+			return false;
+		}
 		const sizeMatch = rule.appliesToSizes.includes(charity.charitySize);
 		const overseasMatch = rule.requiresOverseas ? charity.operatesOverseas : true;
 		return sizeMatch && overseasMatch;

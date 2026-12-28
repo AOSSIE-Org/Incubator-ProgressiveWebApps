@@ -23,4 +23,15 @@ describe('ACNC deterministic compliance rules', () => {
 		expect(largeIds).toContain('fin-large-audit');
 		expect(largeIds).toContain('overseas-external-conduct');
 	});
+
+	it('exempts Basic Religious Charities from governance standards and financial reports while keeping AIS', () => {
+		const brcIds = getApplicableRules({
+			charitySize: 'Large',
+			operatesOverseas: false,
+			isBasicReligiousCharity: true
+		}).map((r) => r.id);
+		expect(brcIds).toContain('ais-submission');
+		expect(brcIds).not.toContain('fin-large-audit');
+		expect(brcIds).not.toContain('gov-1-purpose');
+	});
 });

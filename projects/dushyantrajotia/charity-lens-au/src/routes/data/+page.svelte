@@ -3,7 +3,6 @@
 	import { buildSampleAcncCsv, buildSampleSeifaCsv } from '$lib/au/sample-csv';
 	import { SEED_CHARITIES, SEED_SEIFA } from '$lib/au/seed-data';
 	import { parseSeifaCsv } from '$lib/au/seifa';
-	import type { WorkspaceBackup } from '$lib/au/types';
 	import {
 		exportWorkspaceBackup,
 		importWorkspaceBackup,
@@ -16,6 +15,7 @@
 	let seifaStatus = $state('');
 	let backupStatus = $state('');
 	let busy = $state(false);
+	let restoreInput = $state<HTMLInputElement | null>(null);
 
 	async function handleAcncFile(e: Event) {
 		const input = e.target as HTMLInputElement;
@@ -116,16 +116,18 @@
 	async function restoreWorkspaceJson(e: Event) {
 		const input = e.target as HTMLInputElement;
 		const file = input.files?.[0];
-		if (!file) return;
+		if (!file || busy) return;
 
+		busy = true;
 		try {
-			const parsed = JSON.parse(await file.text()) as WorkspaceBackup;
+			const parsed: unknown = JSON.parse(await file.text());
 			await importWorkspaceBackup(parsed);
 			await workspace.reloadFromDb();
 			backupStatus = 'Workspace JSON backup restored into IndexedDB.';
 		} catch (err) {
 			backupStatus = `Restore failed: ${err instanceof Error ? err.message : String(err)}`;
 		} finally {
+			busy = false;
 			input.value = '';
 		}
 	}
@@ -255,17 +257,23 @@
 			>
 				Export Workspace JSON
 			</button>
-			<label
-				class="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+			<button
+				type="button"
+				disabled={busy}
+				onclick={() => restoreInput?.click()}
+				class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60"
 			>
 				Restore Workspace JSON
-				<input
-					type="file"
-					accept=".json,application/json"
-					onchange={restoreWorkspaceJson}
-					class="hidden"
-				/>
-			</label>
+			</button>
+			<input
+				bind:this={restoreInput}
+				type="file"
+				accept=".json,application/json"
+				disabled={busy}
+				onchange={restoreWorkspaceJson}
+				class="sr-only"
+				tabindex="-1"
+			/>
 			<button
 				type="button"
 				disabled={busy}

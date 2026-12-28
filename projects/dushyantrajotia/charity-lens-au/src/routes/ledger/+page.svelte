@@ -3,10 +3,18 @@
 	import { toCsv } from '$lib/storage/db';
 	import { workspace } from '$lib/stores/workspace.svelte';
 
+	function localTodayIso(): string {
+		const d = new Date();
+		const yyyy = d.getFullYear();
+		const mm = String(d.getMonth() + 1).padStart(2, '0');
+		const dd = String(d.getDate()).padStart(2, '0');
+		return `${yyyy}-${mm}-${dd}`;
+	}
+
 	let activeTab = $state<'volunteers' | 'donations' | 'grants'>('grants');
 
 	// Volunteer form state
-	let volDate = $state(new Date().toISOString().slice(0, 10));
+	let volDate = $state(localTodayIso());
 	let volName = $state('');
 	let volRole = $state('Coordinator');
 	let volProgram = $state('');
@@ -14,7 +22,7 @@
 	let volNotes = $state('');
 
 	// Donation form state
-	let donDate = $state(new Date().toISOString().slice(0, 10));
+	let donDate = $state(localTodayIso());
 	let donSource = $state('');
 	let donKind = $state<DonationEntry['kind']>('cash');
 	let donAmount = $state(100);
@@ -51,7 +59,7 @@
 	async function submitVolunteer(e: Event) {
 		e.preventDefault();
 		if (!volName.trim()) return;
-		const entry: VolunteerEntry = {
+		const entry: Omit<VolunteerEntry, 'charityAbn'> = {
 			id: crypto.randomUUID(),
 			date: volDate,
 			volunteerName: volName.trim(),
@@ -69,7 +77,7 @@
 	async function submitDonation(e: Event) {
 		e.preventDefault();
 		if (!donSource.trim()) return;
-		const entry: DonationEntry = {
+		const entry: Omit<DonationEntry, 'charityAbn'> = {
 			id: crypto.randomUUID(),
 			date: donDate,
 			donorOrSource: donSource.trim(),
@@ -87,7 +95,7 @@
 	async function submitGrant(e: Event) {
 		e.preventDefault();
 		if (!grantTitle.trim()) return;
-		const entry: GrantEntry = {
+		const entry: Omit<GrantEntry, 'charityAbn'> = {
 			id: crypto.randomUUID(),
 			title: grantTitle.trim(),
 			funder: grantFunder.trim() || 'Unspecified Funder',

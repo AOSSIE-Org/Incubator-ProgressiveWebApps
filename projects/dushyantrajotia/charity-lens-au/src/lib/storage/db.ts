@@ -1,3 +1,4 @@
+import { isValidAbn } from '../au/abn';
 import { SEED_CHARITIES, SEED_SEIFA } from '../au/seed-data';
 import type {
 	AiSettings,
@@ -11,7 +12,7 @@ import type {
 } from '../au/types';
 
 const DB_NAME = 'charity-lens-au-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const AI_SETTINGS_KEY = 'charity-lens-au:ai-settings';
 const ACTIVE_ABN_KEY = 'charity-lens-au:active-abn';
 
@@ -23,7 +24,12 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
 	cloudKind: 'openai',
 	cloudEndpoint: 'https://api.openai.com/v1/chat/completions',
 	cloudModel: 'gpt-4o-mini',
-	cloudApiKey: ''
+	cloudApiKey: '',
+	cloudKeys: {
+		openai: '',
+		gemini: '',
+		anthropic: ''
+	}
 };
 
 const isBrowser = typeof window !== 'undefined' && typeof indexedDB !== 'undefined';
@@ -35,7 +41,7 @@ function openDb(): Promise<IDBDatabase> {
 			return;
 		}
 		const req = indexedDB.open(DB_NAME, DB_VERSION);
-		req.onupgradeneeded = () => {
+		req.onupgradeneeded = (event) => {
 			const db = req.result;
 			if (!db.objectStoreNames.contains('charities')) {
 				const store = db.createObjectStore('charities', { keyPath: 'abn' });
@@ -46,7 +52,10 @@ function openDb(): Promise<IDBDatabase> {
 				db.createObjectStore('seifa', { keyPath: 'lgaCode' });
 			}
 			if (!db.objectStoreNames.contains('compliance')) {
-				db.createObjectStore('compliance', { keyPath: 'ruleId' });
+				db.createObjectStore('compliance', { keyPath: 'id' });
+			} else if (event.oldVersion < 2) {
+				db.deleteObjectStore('compliance');
+				db.createObjectStore('compliance', { keyPath: 'id' });
 			}
 			if (!db.objectStoreNames.contains('volunteers')) {
 				db.createObjectStore('volunteers', { keyPath: 'id' });
@@ -165,8 +174,23 @@ export async function saveCharity(record: CharityRecord): Promise<void> {
 	await putItemInStore('charities', record);
 }
 
+/**
+ * Replaces open-data charity records while preserving manually added
+ * `Local Workspace Profile` entries.
+ */
 export async function replaceImportedCharities(records: CharityRecord[]): Promise<void> {
-	await bulkPutInStore('charities', records, true);
+	const existing = await getAllFromStore<CharityRecord>('charities');
+	const localProfiles = existing.filter((c) => c.status === 'Local Workspace Profile');
+	const merged = new Map<string, CharityRecord>();
+	for (const rec of records) {
+		merged.set(rec.abn, rec);
+	}
+	for (const local of localProfiles) {
+		if (!merged.has(local.abn)) {
+			merged.set(local.abn, local);
+		}
+	}
+	await bulkPutInStore('charities', Array.from(merged.values()), true);
 }
 
 export async function listSeifa(): Promise<SeifaLgaRecord[]> {
@@ -237,13 +261,27 @@ export function setActiveAbn(abn: string | null): void {
 }
 
 export function loadAiSettings(): AiSettings {
-	if (!isBrowser) return { ...DEFAULT_AI_SETTINGS };
+	if (!isBrowser)
+		return { ...DEFAULT_AI_SETTINGS, cloudKeys: { ...DEFAULT_AI_SETTINGS.cloudKeys } };
 	try {
 		const raw = localStorage.getItem(AI_SETTINGS_KEY);
-		if (!raw) return { ...DEFAULT_AI_SETTINGS };
-		return { ...DEFAULT_AI_SETTINGS, ...(JSON.parse(raw) as Partial<AiSettings>) };
+		if (!raw) return { ...DEFAULT_AI_SETTINGS, cloudKeys: { ...DEFAULT_AI_SETTINGS.cloudKeys } };
+		const parsed = JSON.parse(raw) as Partial<AiSettings>;
+		const cloudKeys = {
+			...DEFAULT_AI_SETTINGS.cloudKeys,
+			...(parsed.cloudKeys ?? {})
+		};
+		if (!parsed.cloudKeys && parsed.cloudApiKey && parsed.cloudKind) {
+			cloudKeys[parsed.cloudKind] = parsed.cloudApiKey;
+		}
+		return {
+			...DEFAULT_AI_SETTINGS,
+			...parsed,
+			cloudKeys,
+			cloudApiKey: cloudKeys[parsed.cloudKind ?? DEFAULT_AI_SETTINGS.cloudKind] ?? ''
+		};
 	} catch {
-		return { ...DEFAULT_AI_SETTINGS };
+		return { ...DEFAULT_AI_SETTINGS, cloudKeys: { ...DEFAULT_AI_SETTINGS.cloudKeys } };
 	}
 }
 
@@ -273,30 +311,195 @@ export async function exportWorkspaceBackup(): Promise<WorkspaceBackup> {
 	};
 }
 
-export async function importWorkspaceBackup(backup: WorkspaceBackup): Promise<void> {
-	if (backup.schemaVersion !== 1) {
-		throw new Error('Unsupported backup schema version');
-	}
-	if (backup.customCharity) {
-		await saveCharity(backup.customCharity);
-	}
-	if (backup.activeAbn) {
-		setActiveAbn(backup.activeAbn);
-	}
-	await Promise.all([
-		bulkPutInStore('compliance', backup.compliance ?? [], true),
-		bulkPutInStore('volunteers', backup.volunteers ?? [], true),
-		bulkPutInStore('donations', backup.donations ?? [], true),
-		bulkPutInStore('grants', backup.grants ?? [], true)
-	]);
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function escapeCsvCell(value: string | number | undefined): string {
-	const str = String(value ?? '');
-	if (/[",\r\n]/.test(str)) {
-		return `"${str.replace(/"/g, '""')}"`;
+export function validateWorkspaceBackup(input: unknown): WorkspaceBackup {
+	if (!isObjectRecord(input) || input.schemaVersion !== 1) {
+		throw new Error('Invalid backup file: expected schemaVersion 1.');
 	}
-	return str;
+	if (
+		!Array.isArray(input.compliance) ||
+		!Array.isArray(input.volunteers) ||
+		!Array.isArray(input.donations) ||
+		!Array.isArray(input.grants)
+	) {
+		throw new Error(
+			'Incomplete backup file: compliance, volunteers, donations, and grants arrays are required.'
+		);
+	}
+
+	const fallbackAbn =
+		typeof input.activeAbn === 'string' && isValidAbn(input.activeAbn) ? input.activeAbn : '';
+
+	const compliance: ComplianceCheckState[] = input.compliance.map((raw, i) => {
+		if (!isObjectRecord(raw) || typeof raw.ruleId !== 'string' || typeof raw.status !== 'string') {
+			throw new Error(`Invalid compliance record at index ${i}.`);
+		}
+		const charityAbn =
+			typeof raw.charityAbn === 'string' && raw.charityAbn ? raw.charityAbn : fallbackAbn;
+		return {
+			id: typeof raw.id === 'string' && raw.id ? raw.id : `${charityAbn}:${raw.ruleId}`,
+			charityAbn,
+			ruleId: raw.ruleId,
+			status: raw.status as ComplianceCheckState['status'],
+			evidenceNote: typeof raw.evidenceNote === 'string' ? raw.evidenceNote : '',
+			updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString()
+		};
+	});
+
+	const volunteers: VolunteerEntry[] = input.volunteers.map((raw, i) => {
+		if (
+			!isObjectRecord(raw) ||
+			typeof raw.id !== 'string' ||
+			typeof raw.volunteerName !== 'string' ||
+			typeof raw.hours !== 'number'
+		) {
+			throw new Error(`Invalid volunteer record at index ${i}.`);
+		}
+		return {
+			id: raw.id,
+			charityAbn:
+				typeof raw.charityAbn === 'string' && raw.charityAbn ? raw.charityAbn : fallbackAbn,
+			date: typeof raw.date === 'string' ? raw.date : '',
+			volunteerName: raw.volunteerName,
+			role: typeof raw.role === 'string' ? raw.role : 'Volunteer',
+			program: typeof raw.program === 'string' ? raw.program : 'General',
+			hours: raw.hours,
+			notes: typeof raw.notes === 'string' ? raw.notes : ''
+		};
+	});
+
+	const donations: DonationEntry[] = input.donations.map((raw, i) => {
+		if (
+			!isObjectRecord(raw) ||
+			typeof raw.id !== 'string' ||
+			typeof raw.donorOrSource !== 'string' ||
+			typeof raw.amountAud !== 'number'
+		) {
+			throw new Error(`Invalid donation record at index ${i}.`);
+		}
+		return {
+			id: raw.id,
+			charityAbn:
+				typeof raw.charityAbn === 'string' && raw.charityAbn ? raw.charityAbn : fallbackAbn,
+			date: typeof raw.date === 'string' ? raw.date : '',
+			donorOrSource: raw.donorOrSource,
+			kind: (typeof raw.kind === 'string' ? raw.kind : 'cash') as DonationEntry['kind'],
+			amountAud: raw.amountAud,
+			receiptRef: typeof raw.receiptRef === 'string' ? raw.receiptRef : '',
+			restrictedToGrantId:
+				typeof raw.restrictedToGrantId === 'string' ? raw.restrictedToGrantId : undefined,
+			notes: typeof raw.notes === 'string' ? raw.notes : ''
+		};
+	});
+
+	const grants: GrantEntry[] = input.grants.map((raw, i) => {
+		if (
+			!isObjectRecord(raw) ||
+			typeof raw.id !== 'string' ||
+			typeof raw.title !== 'string' ||
+			typeof raw.awardedAud !== 'number'
+		) {
+			throw new Error(`Invalid grant record at index ${i}.`);
+		}
+		return {
+			id: raw.id,
+			charityAbn:
+				typeof raw.charityAbn === 'string' && raw.charityAbn ? raw.charityAbn : fallbackAbn,
+			title: raw.title,
+			funder: typeof raw.funder === 'string' ? raw.funder : '',
+			jurisdiction: (typeof raw.jurisdiction === 'string'
+				? raw.jurisdiction
+				: 'Federal') as GrantEntry['jurisdiction'],
+			status: (typeof raw.status === 'string' ? raw.status : 'active') as GrantEntry['status'],
+			dueDate: typeof raw.dueDate === 'string' ? raw.dueDate : '',
+			acquittalDate: typeof raw.acquittalDate === 'string' ? raw.acquittalDate : '',
+			requestedAud: typeof raw.requestedAud === 'number' ? raw.requestedAud : 0,
+			awardedAud: raw.awardedAud,
+			spentAud: typeof raw.spentAud === 'number' ? raw.spentAud : 0,
+			evidenceNotes: typeof raw.evidenceNotes === 'string' ? raw.evidenceNotes : ''
+		};
+	});
+
+	const customCharity =
+		isObjectRecord(input.customCharity) &&
+		typeof input.customCharity.abn === 'string' &&
+		typeof input.customCharity.legalName === 'string'
+			? (input.customCharity as unknown as CharityRecord)
+			: null;
+
+	return {
+		schemaVersion: 1,
+		exportedAt: typeof input.exportedAt === 'string' ? input.exportedAt : new Date().toISOString(),
+		activeAbn: typeof input.activeAbn === 'string' ? input.activeAbn : null,
+		customCharity,
+		compliance,
+		volunteers,
+		donations,
+		grants
+	};
+}
+
+export async function importWorkspaceBackup(rawInput: unknown): Promise<void> {
+	const backup = validateWorkspaceBackup(rawInput);
+	const stores = backup.customCharity
+		? ['charities', 'compliance', 'volunteers', 'donations', 'grants']
+		: ['compliance', 'volunteers', 'donations', 'grants'];
+
+	const db = await openDb();
+	await new Promise<void>((resolve, reject) => {
+		const tx = db.transaction(stores, 'readwrite');
+		tx.oncomplete = () => {
+			db.close();
+			if (backup.activeAbn) {
+				setActiveAbn(backup.activeAbn);
+			}
+			resolve();
+		};
+		tx.onerror = () => {
+			db.close();
+			reject(tx.error ?? new Error('Atomic restore transaction failed.'));
+		};
+		tx.onabort = () => {
+			db.close();
+			reject(tx.error ?? new Error('Atomic restore transaction aborted.'));
+		};
+
+		try {
+			if (backup.customCharity) {
+				tx.objectStore('charities').put(backup.customCharity);
+			}
+			const putAll = <T>(storeName: string, rows: T[]) => {
+				const store = tx.objectStore(storeName);
+				store.clear();
+				for (const row of rows) {
+					store.put(row);
+				}
+			};
+			putAll('compliance', backup.compliance);
+			putAll('volunteers', backup.volunteers);
+			putAll('donations', backup.donations);
+			putAll('grants', backup.grants);
+		} catch (err) {
+			tx.abort();
+			reject(err instanceof Error ? err : new Error(String(err)));
+		}
+	});
+}
+
+export function escapeCsvCell(value: string | number | undefined): string {
+	if (typeof value === 'number') {
+		return Number.isFinite(value) ? String(value) : '';
+	}
+	const str = String(value ?? '');
+	// Neutralise spreadsheet formula injection on text cells (CWE-1236).
+	const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+	if (/[",\r\n]/.test(safe)) {
+		return `"${safe.replace(/"/g, '""')}"`;
+	}
+	return safe;
 }
 
 export function toCsv(headers: string[], rows: (string | number | undefined)[][]): string {

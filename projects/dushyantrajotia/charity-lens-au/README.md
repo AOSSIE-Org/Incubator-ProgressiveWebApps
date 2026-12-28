@@ -23,7 +23,7 @@ Australia has roughly 60,000 registered charities in the ACNC Register, most of 
 - **ABS SEIFA LGA Socio-Economic Context:** Pairs charity postcodes/LGAs with ABS SEIFA 2021 IRSD/IRSAD deciles (plus CSV import support) for evidence-backed community needs framing.
 - **Deterministic ACNC Compliance & Governance Checklist:** Tailors Annual Information Statement (AIS) and financial-reporting obligations by current ACNC charity size thresholds (Small `< $500k`, Medium `$500k–$3M`, Large `>= $3M`), tracks the 6 ACNC Governance Standards + External Conduct Standards, and exports print-ready PDFs.
 - **Offline Volunteer, Donation & Grant Acquittal Ledger:** Stores volunteer hours, donations/receipts, and grant budget-vs-actual acquittals locally in `IndexedDB` with portable **JSON backup/restore**, **CSV export**, and **Print-to-PDF** output.
-- **3-Provider Grounded AI Studio (`I1`):** Lets volunteers choose between an **in-browser WebGPU model (WebLLM)**, **local Ollama**, or **Cloud BYOK** (OpenAI-compatible, Google Gemini, Anthropic). Injects only verified local profile, SEIFA, and ledger totals and enforces `[VERIFY: ...]` tags instead of fabricated facts.
+- **3-Provider Grounded AI Studio (`I1`):** Lets volunteers choose between an **in-browser WebGPU model (WebLLM)**, **local Ollama**, or **Cloud BYOK** (OpenAI-compatible, Google Gemini, Anthropic). Prompts inject local profile, SEIFA, and ledger totals and instruct the model to insert `[VERIFY: ...]` tags when facts are missing. Because prompts may include unverified user-entered profiles or notes and model output is displayed without automated compliance checking, volunteers should review all drafts before submitting.
 
 ---
 

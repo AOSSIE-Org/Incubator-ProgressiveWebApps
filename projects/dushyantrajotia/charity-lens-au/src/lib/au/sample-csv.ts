@@ -90,7 +90,7 @@ export function buildSampleSeifaCsv(): string {
 	);
 }
 
-export const DEMO_VOLUNTEERS: VolunteerEntry[] = [
+export const DEMO_VOLUNTEERS: Omit<VolunteerEntry, 'charityAbn'>[] = [
 	{
 		id: 'demo-vol-1',
 		date: '2026-12-05',
@@ -120,7 +120,7 @@ export const DEMO_VOLUNTEERS: VolunteerEntry[] = [
 	}
 ];
 
-export const DEMO_DONATIONS: DonationEntry[] = [
+export const DEMO_DONATIONS: Omit<DonationEntry, 'charityAbn'>[] = [
 	{
 		id: 'demo-don-1',
 		date: '2026-12-01',
@@ -141,7 +141,7 @@ export const DEMO_DONATIONS: DonationEntry[] = [
 	}
 ];
 
-export const DEMO_GRANTS: GrantEntry[] = [
+export const DEMO_GRANTS: Omit<GrantEntry, 'charityAbn'>[] = [
 	{
 		id: 'demo-grant-1',
 		title: 'Community Pantry Cold-Storage Upgrade',
@@ -157,7 +157,7 @@ export const DEMO_GRANTS: GrantEntry[] = [
 	}
 ];
 
-export const DEMO_COMPLIANCE: ComplianceCheckState[] = [
+export const DEMO_COMPLIANCE: Omit<ComplianceCheckState, 'id' | 'charityAbn'>[] = [
 	{
 		ruleId: 'ais-submission',
 		status: 'in_progress',

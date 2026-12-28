@@ -19,7 +19,10 @@ const PURPOSE_LABEL_MAP: Record<string, string> = {
 	advancing_culture: 'Advancing culture',
 	advancing_social_or_public_welfare: 'Advancing social or public welfare',
 	advancing_natural_environment: 'Advancing natural environment',
+	promoting_or_protecting_human_rights: 'Promoting or protecting human rights',
 	promoting_human_rights: 'Promoting or protecting human rights',
+	promoting_reconciliation__mutual_respect_and_tolerance:
+		'Promoting reconciliation, mutual respect and tolerance',
 	promoting_reconciliation: 'Promoting reconciliation, mutual respect and tolerance',
 	preventing_or_relieving_suffering_of_animals: 'Preventing or relieving suffering of animals',
 	advancing_security_or_safety_of_australia_or_australian_public: 'Advancing security or safety',

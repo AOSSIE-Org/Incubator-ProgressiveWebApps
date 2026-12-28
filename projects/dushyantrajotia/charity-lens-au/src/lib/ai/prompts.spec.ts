@@ -11,6 +11,7 @@ describe('Grounded AI prompt builder', () => {
 			volunteers: [
 				{
 					id: 'v1',
+					charityAbn: SEED_CHARITIES[0].abn,
 					date: '2026-12-01',
 					volunteerName: 'Alex',
 					role: 'Driver',
@@ -22,6 +23,7 @@ describe('Grounded AI prompt builder', () => {
 			donations: [
 				{
 					id: 'd1',
+					charityAbn: SEED_CHARITIES[0].abn,
 					date: '2026-12-02',
 					donorOrSource: 'Community Raffle',
 					kind: 'cash',
