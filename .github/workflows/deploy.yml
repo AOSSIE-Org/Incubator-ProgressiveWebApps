@@ -1,3 +1,4 @@
+
 name: Deploy Repo Atlas
 
 on:
@@ -26,13 +27,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: projects/ManasCodez/repo-atlas/package-lock.json
+
+      - name: Install dependencies
+        working-directory: projects/ManasCodez/repo-atlas
+        run: npm ci
+
+      - name: Build
+        working-directory: projects/ManasCodez/repo-atlas
+        run: npm run build
+        env:
+          BASE_PATH: /Aossie-Incubator-ProgressiveWebApps
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload website
+      - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: projects/ManasCodez/repo-atlas
+          path: projects/ManasCodez/repo-atlas/build
 
       - name: Deploy
         id: deployment
