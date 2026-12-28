@@ -82,6 +82,40 @@
     root = $state(''),
     depth = $state(3),
     mobile = $state(false)
+  let workspaceWidth = $state(0),
+    explorerWidth = $state(0)
+  let preferredWidth = $state<number>()
+  let drag = $state<{ id: number; x: number; width: number }>()
+  const minWidth = 320
+  const maxWidth = $derived(Math.max(minWidth, workspaceWidth - (left ? explorerWidth : 0) - 360))
+  const sidebarWidth = $derived(Math.min(preferredWidth ?? (chatting ? 380 : 328), maxWidth))
+  function resizeSidebar(width: number) {
+    preferredWidth = Math.max(minWidth, Math.min(maxWidth, Math.round(width)))
+  }
+  function resizeKey(event: KeyboardEvent) {
+    switch (event.key) {
+      case 'ArrowUp':
+      case 'ArrowLeft':
+        resizeSidebar(sidebarWidth + 16)
+        break
+      case 'ArrowDown':
+      case 'ArrowRight':
+        resizeSidebar(sidebarWidth - 16)
+        break
+      case 'Home':
+        resizeSidebar(minWidth)
+        break
+      case 'End':
+        resizeSidebar(maxWidth)
+        break
+      case 'Enter':
+        preferredWidth = undefined
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+  }
   let graph = $derived(w.graph),
     steps = $derived(tour(graph)),
     results = $derived(search(graph, q)),
@@ -272,9 +306,9 @@
       <PanelRight size={18} />
     </button>
   </header>
-  <div class="body">
+  <div class="body" bind:clientWidth={workspaceWidth} style:--sidebar-width={sidebarWidth + 'px'}>
     {#if left}
-      <aside class="explorer">
+      <aside class="explorer" bind:offsetWidth={explorerWidth}>
         <div class="scroller">
           <button class="item box mb-2" onclick={home}><Plus size={16} /> New repository</button>
           {#each tabs as t, i}
@@ -429,6 +463,31 @@
         />
       </div>
     </main>
+    {#if (right || chatting) && !mobile}
+      <div
+        class={{ splitter: true, dragging: !!drag }}
+        role="slider"
+        tabindex="0"
+        aria-label="Resize right sidebar"
+        aria-orientation="horizontal"
+        aria-valuemin={minWidth}
+        aria-valuemax={maxWidth}
+        aria-valuenow={sidebarWidth}
+        aria-valuetext={sidebarWidth + ' pixels'}
+        title="Drag or use arrow keys to resize · Double-click to reset"
+        onkeydown={resizeKey}
+        ondblclick={() => (preferredWidth = undefined)}
+        onpointerdown={(event) => {
+          if (event.button !== 0 || !event.isPrimary) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+          drag = { id: event.pointerId, x: event.clientX, width: sidebarWidth }
+        }}
+        onpointermove={(event) => {
+          if (drag?.id === event.pointerId) resizeSidebar(drag.width + drag.x - event.clientX)
+        }}
+        onlostpointercapture={() => (drag = undefined)}
+      ></div>
+    {/if}
     {#if right}<aside class="inspector" hidden={chatting}>
         {#key link || id}<Inspector
             {w}
@@ -560,9 +619,41 @@
     font-size: 13px;
     overflow-wrap: anywhere;
   }
+  .splitter {
+    position: absolute;
+    inset: 0 calc(var(--sidebar-width) - 7px) 0 auto;
+    width: 14px;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+    cursor: col-resize;
+    user-select: none;
+  }
+  .splitter::after {
+    content: '';
+    width: 4px;
+    height: 46px;
+    border-radius: 5px;
+    background: var(--muted);
+    box-shadow: 0 0 0 3px var(--panel);
+  }
+  .splitter:is(:hover, :focus-visible, .dragging)::after {
+    background: var(--accent);
+  }
+  .splitter:is(:hover, :focus-visible, .dragging)::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto;
+    width: 2px;
+    background: var(--accent);
+  }
   .inspector {
     padding: 0;
-    width: 328px;
+    width: var(--sidebar-width);
+    max-width: none;
+    resize: none;
+    flex: none;
     min-width: min(304px, 100vw);
     scroll-padding-top: 110px;
     scrollbar-width: thin;

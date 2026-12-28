@@ -121,6 +121,8 @@ Start in **Overview**. Each card represents a module, including modules with a s
 
 Use the lower-left legend to decode arrow colours and patterns. Hover a card to trace its neighbours. A mixed arrow combines several kinds of reference. The canvas counts visible arrows, while the inspector counts the underlying references. Use **Modules** to search and sort groups or **Dependencies** to filter references by status and kind. **Overview** shows language shares by file count.
 
+On desktop, drag the left edge of the right sidebar to resize it. The inspector and AI conversation share your chosen width in the current workspace. Double-click the handle to reset it. With the handle focused, use the arrow keys to resize, Home or End for the limits, and Enter to reset.
+
 **Explain with AI** stays at the top of the inspector as you scroll. It uses the selected context and requires an explicit request. Check the linked source before relying on an interpretation. On phones the inspector opens as a bottom sheet. Close it to use the whole canvas.
 
 Try this with the folder `tests/fixtures/next-app`. Dashboard calls `/api/chat`. The health handler stays disconnected because the fixture contains no detected caller.

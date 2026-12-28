@@ -525,6 +525,13 @@ test('assistant traces real edges, restores the inspector and isolates follow-up
   await input.fill('Where does that happen?')
   await p.getByTitle('Send question').click()
   await expect(p.locator('article')).toHaveCount(2)
+  await expect(p.locator('article .question h2')).toHaveText([
+    'How are notes loaded?',
+    'Where does that happen?',
+  ])
+  await expect(p.locator('article .author')).toHaveText(['You', 'RepoAtlas AI', 'You', 'RepoAtlas AI'])
+  await expect(p.locator('article .question').last()).toBeInViewport()
+  await audit(p)
   expect(requests[1]).toContain('How are notes loaded?')
   await p.getByTitle('New conversation').click()
   await expect(p.locator('article')).toHaveCount(0)
@@ -691,4 +698,32 @@ test('Ollama setup uses the page origin and only appears for Ollama', async ({ p
   expect(await p.evaluate(() => document.body.dataset.copied)).toContain(origin)
   expect(await p.locator('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
   await audit(p)
+})
+
+test('right sidebar resizes across inspector and AI without covering the map', async ({ page: p }) => {
+  await map(p)
+  const grip = p.getByRole('slider', { name: 'Resize right sidebar' })
+  await expect(grip).toBeVisible({ timeout: 1800 })
+  const rect = (await grip.boundingBox())!
+  const x = rect.x + rect.width / 2,
+    y = rect.y + rect.height / 2
+  await p.mouse.move(x, y)
+  await p.mouse.down()
+  await p.mouse.move(x - 180, y, { steps: 6 })
+  await p.mouse.up()
+  await expect(p.locator('.inspector')).toHaveCSS('width', '508px')
+  await p.getByText('Explain with AI').click()
+  const ai = p.locator('.assistant')
+  await expect(ai).toHaveCSS('width', '508px')
+  await grip.press('ArrowLeft')
+  await expect(ai).toHaveCSS('width', '524px')
+  await grip.press('End')
+  expect((await p.locator('main').first().boundingBox())!.width).toBeGreaterThanOrEqual(360)
+  await grip.press('Home')
+  await expect(ai).toHaveCSS('width', '320px')
+  await grip.dblclick()
+  await expect(ai).toHaveCSS('width', '380px')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await expect(grip).toBeHidden()
+  await expect(ai).toHaveCSS('width', '390px')
 })

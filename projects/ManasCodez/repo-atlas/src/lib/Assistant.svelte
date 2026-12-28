@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte'
-  import { Sparkles, Settings2, X, ArrowUp, Copy, SquarePen, Network } from '@lucide/svelte'
+  import { UserRound, Sparkles, Settings2, X, ArrowUp, Copy, SquarePen, Network } from '@lucide/svelte'
   import { validate, browserRequest, fromExcerpt, cacheKey, type context } from './ai'
   import { scrub } from './retrieval'
   import { RateLimit } from './limits'
@@ -461,13 +461,18 @@
         </p>
         {#if !settings.model}<button class="primary" onclick={configure}>Choose a model</button>{/if}
       {/if}
-      {#each history.filter((t) => t.scope === scope && t.kind === kind) as turn}
+      {#each history.filter((t) => t.scope === scope && t.kind === kind) as turn (turn)}
         <article>
-          {#if turn.scope !== scope}<small>{turn.scope}</small>{/if}
-          <h2>
-            {turn.question ||
-              (turn.mode === 'Architecture' ? 'Understanding this repository' : turn.mode + ' overview')}
-          </h2>
+          <div class="question">
+            <div class="author"><UserRound size={14} />{turn.question ? 'You' : 'Request'}</div>
+            <h2>
+              {turn.question ||
+                (turn.mode === 'Architecture'
+                  ? 'Understanding this repository'
+                  : turn.mode + ' overview')}
+            </h2>
+          </div>
+          <div class="author"><Sparkles size={16} />RepoAtlas AI</div>
           <small>AI interpretation · Verify against source</small>
           {#each turn.result.items as item, i}
             <details
@@ -624,12 +629,11 @@
     background: var(--panel);
     display: flex;
     flex-direction: column;
-    width: 380px;
-    min-width: 310px;
-    max-width: 45vw;
+    width: var(--sidebar-width);
+    flex: none;
+    min-width: 0;
     height: 100%;
     border-left: 1px solid var(--line);
-    resize: horizontal;
     overflow: hidden;
     overflow-wrap: anywhere;
     font-size: 13px;
@@ -663,10 +667,48 @@
     overscroll-behavior: contain;
     padding: 18px;
   }
+  article {
+    scroll-margin-top: 16px;
+  }
   article + article {
     border-top: 1px solid var(--line);
-    padding-top: 18px;
-    margin-top: 14px;
+    padding-top: 22px;
+    margin-top: 22px;
+  }
+  .question {
+    background: color-mix(in srgb, var(--blue) 10%, var(--panel));
+    border: 1px solid color-mix(in srgb, var(--blue) 26%, var(--panel));
+    margin: 0 0 20px auto;
+    padding: 10px 14px;
+    width: fit-content;
+    max-width: 90%;
+    border-radius: 16px 16px 3px 16px;
+  }
+  .author {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .question .author {
+    color: var(--blue);
+    font-size: 12px;
+  }
+  .question h2 {
+    margin: 3px 0 0;
+    font-size: 14px;
+    font-weight: 550;
+    line-height: 1.55;
+    letter-spacing: normal;
+    white-space: pre-wrap;
+  }
+  .finding {
+    line-height: 1.7;
+  }
+  .finding + .finding {
+    margin-top: 4px;
   }
   h2 {
     font-size: 17px;
