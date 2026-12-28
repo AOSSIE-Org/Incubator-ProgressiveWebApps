@@ -14,7 +14,7 @@
   <a href="https://www.youtube.com/@AOSSIE-Org">YouTube</a>
 </p>
 
-RepoAtlas turns an unfamiliar web project into a dependency map you can explore in your browser. Start with a module, follow an arrow to its source lines and check what a change could affect before you edit a file.
+RepoAtlas pairs an interactive dependency map with **RepoAtlas AI** to help you understand an unfamiliar web project. Ask how a feature works, follow the answer to the relevant source lines and see which files a change could affect.
 
 **Incubator project · Work in progress**<br>
 [**Open RepoAtlas**](https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/) · [Run locally](#setup) · [Screenshots](#gallery) · [Project status](ProjectStatus.md) · [Privacy](docs/privacy.md)
@@ -24,6 +24,7 @@ Hosted on GitHub Pages · [Deployment guide](docs/deployment.md)
 
 ## 🚀 Features
 
+- **[Ask RepoAtlas AI](#ask-repoatlas)** how a feature works, what could break or where to make your first contribution. Ask follow-up questions, inspect cited code and highlight the relevant files on the map.
 - Inspect a public GitHub tree at a pinned commit or choose a ZIP, local folder or previously exported JSON workspace. Review the file selection before parsing.
 - Explore the bundled Pocket Notes sample without signing in. It uses the same parser as imported projects.
 - Follow imports and re-exports through modules and cycles. Compare layouts, drag nodes, undo moves, filter the graph and inspect source ranges. A → B means A imports or depends on B.
@@ -31,7 +32,6 @@ Hosted on GitHub Pages · [Deployment guide](docs/deployment.md)
 - Try **Contribute** with “dark theme” in Pocket Notes. Inspect `src/state/theme.ts`, then **Explore impact** to follow the path from the renderer to the application entry point. Candidates are suggestions. You decide where edits belong.
 - Follow the tour, bookmark files and save locally. Save again after edits. Use the home screen to reopen, rename, duplicate or delete saved workspaces.
 - Export a versioned JSON workspace, a Markdown inventory, or an SVG, PNG or Mermaid diagram. Sharing offers a link to the application or a public GitHub import.
-- Optionally request explanations from WebLLM, Ollama or Gemini. The map, impact explorer, search and tours work without an AI provider.
 
 ## 💻 Tech Stack
 
@@ -41,7 +41,7 @@ Hosted on GitHub Pages · [Deployment guide](docs/deployment.md)
 | Analysis | Babel, HTML and CSS reference readers, Web Workers |
 | Visualisation | Svelte Flow and ELK |
 | Storage | Dexie and IndexedDB for local saves, JSON for portable workspaces |
-| Optional AI | Ollama, WebLLM and Gemini with graph-based retrieval and Zod validation |
+| RepoAtlas AI | Ollama, WebLLM and Gemini with graph-based retrieval and Zod validation |
 | Testing | Vitest, V8 coverage, Playwright and axe |
 
 The application runs as a static site. It needs no application server or database account. The browser contacts GitHub for public imports and the selected provider for requested inference.
@@ -74,7 +74,7 @@ flowchart LR
   Graph --> Layout[Layout worker]
   Layout --> Map[Map and explorer]
   Graph --> Retrieval[Selected snippets]
-  Retrieval --> Model[Optional inference]
+  Retrieval --> Model[RepoAtlas AI]
   Model --> Checks[Citation checks]
   Checks --> Inspector[Inspector]
   Graph --> Inspector
@@ -97,7 +97,7 @@ flowchart TD
   E --> G
   G --> H[Select a file or arrow]
   H --> I[Inspect source and impact]
-  H --> J[Review an optional AI request]
+  H --> J[Ask RepoAtlas AI and review the request]
   J --> K[Check citations on the map]
   K --> I
   I --> L[Bookmark, save or export]
@@ -105,7 +105,7 @@ flowchart TD
 
 ### Key User Journeys
 
-**Trace a feature.** Open Pocket Notes and follow the entry point to the search logic. Select an arrow to open the corresponding import.
+**Trace a feature.** Open Pocket Notes and ask RepoAtlas AI how search works. Choose **Highlight on graph** and open a citation to check how the code filters notes.
 
 **Plan a contribution.** Search for `theme`, inspect its dependents and use the tests to decide what to verify.
 
@@ -133,7 +133,7 @@ RepoAtlas checks package dependencies, imports, config filenames and source path
 - Next.js App Router supports `app/` and `src/app/`, pages, layouts, route handlers, middleware and proxy files. Route groups are omitted from URLs. Dynamic and catch-all segments remain visible. Pages and nested layouts link to their nearest layout by directory.
 - SvelteKit supports conventional `src/routes` names including `+page`, `+layout` and `+server`. Svelte components contribute path information only.
 - The parser distinguishes imports, type imports, re-exports, require calls and dynamic imports. It reads strict JSON `paths` and `baseUrl` settings. Literal root-relative fetch calls and default-imported Axios requests can link to a unique local handler. Computed URLs, rewrites, custom clients and Express runtime routing are outside this analysis.
-- Optional AI explanations use the analysis summary and selected source excerpts. RepoAtlas checks cited paths and line ranges against the supplied excerpts, screens file mentions in prose and labels model claims separately. Model output cannot change the graph.
+- RepoAtlas AI grounds its explanations in the analysis summary and selected source excerpts. RepoAtlas checks cited paths and line ranges against the supplied excerpts, screens file mentions in prose and labels model claims separately. Model output cannot change the graph.
 
 <a id="setup"></a>
 ## 🍀 Getting Started
@@ -176,6 +176,8 @@ Ask **What could break?** on a specific file to see dependent paths. Choose **Fi
 [Read the live Qwen comparison](docs/assistant-study.md) · [Desktop](docs/ai-desktop.png) · [Highlighted files](docs/ai-flow.png) · [Mobile](docs/ai-mobile.png)
 
 ### Model setup
+
+RepoAtlas AI supports Ollama, WebLLM and Gemini. You can explore the map, search files and trace dependencies before connecting a model.
 
 Open **Models** and choose a provider. Use **Test & list models** and select a model. Start from a file or arrow in the workspace and choose **Explain with AI**.
 
