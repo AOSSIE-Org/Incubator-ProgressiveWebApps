@@ -1,0 +1,3 @@
+Implemented the RepoAtlas AI sidebar, graph-guided retrieval, follow-ups, citation navigation, graph highlighting, change impact and contributor guidance. See [desktop](../docs/ai-desktop.png), [mobile](../docs/ai-mobile.png), [graph](../docs/ai-flow.png) and [the paired local study](../docs/assistant-study.md).
+
+The Pages-style run passed 49 unit and 28 browser tests, with 96.15% core line coverage and clean Svelte diagnostics. Four live checks and the separate online/offline WebLLM test passed. Gemini was mocked. Mobile checks used Chromium viewports. Citation validation cannot guarantee semantic accuracy. The demo video remains outstanding.
