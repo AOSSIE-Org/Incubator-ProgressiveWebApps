@@ -1,6 +1,6 @@
 # RepoAtlas status
 
-Work in progress · 2026-12-28. Self-assessment, not an independent AOSSIE review.
+Work in progress · 2026-12-30. Self-assessment, not an independent AOSSIE review.
 
 | Check | Evidence |
 | --- | --- |
@@ -10,7 +10,8 @@ Work in progress · 2026-12-28. Self-assessment, not an independent AOSSIE revie
 | Integrations | Live GitHub, Ollama and WebLLM. Gemini transport tested with mocks only |
 | Community | README, AI history, credits, branding and contributor-managed CAA included |
 | Safeguards | [First-party checks and independent review handoff](security-reviews/implementation-checks.md) |
-| Outstanding | Demo video, independent review, additional browsers and human evaluation |
+| Demo | [Watch RepoAtlas on Google Drive](https://drive.google.com/file/d/1nETqAJH3xatUavVIJeFsklPAFtGYs1iQ/view?usp=sharing) |
+| Outstanding | Final video compliance check, independent review, additional browsers and human evaluation |
 
 See [evaluation](docs/evaluation.md) and [limitations](docs/limitations.md). No maintainer approval, official project graduation or production certification is claimed.
 

@@ -19,7 +19,7 @@ RepoAtlas pairs an interactive dependency map with **RepoAtlas AI** to help you 
 **Incubator project · Work in progress**<br>
 [**Open RepoAtlas**](https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/) · [Run locally](#setup) · [Screenshots](#gallery) · [Project status](ProjectStatus.md) · [Privacy](docs/privacy.md)
 
-**Demo video** — Recording pending. See the [recording plan](docs/video.md).<br>
+[**Watch the RepoAtlas demo on Google Drive**](https://drive.google.com/file/d/1nETqAJH3xatUavVIJeFsklPAFtGYs1iQ/view?usp=sharing) — Import a GitHub repository, trace dependencies, verify an AI answer against the source and export the graph.<br>
 Hosted on GitHub Pages · [Deployment guide](docs/deployment.md)
 
 ## 🚀 Features
@@ -53,9 +53,11 @@ The application runs as a static site. It needs no application server or databas
 - [x] Documented model selection, request preview and session-only provider keys
 - [x] Versioned [retrieval prompts](src/lib/retrieval.ts), [citation checks](src/lib/ai.ts) and [development history](prompts/)
 - [x] Automated tests and [local model evaluation](docs/assistant-study.md)
-- [x] Reviewed [content moderation, provider quotas and rate-limit handling](docs/model-compatibility.md#safeguards-and-limits) and tested with simulated responses
+- [x] Configure Gemini safety filters and handle blocked responses. Local moderation depends on the selected model.
+- [x] Keep keys in the browser session, support a Gemini request cap and test [quota and rate-limit handling](docs/model-compatibility.md#safeguards-and-limits) with simulated responses
 - [ ] Complete [independent accessibility, privacy and security reviews](security-reviews/implementation-checks.md#independent-review-handoff)
-- [ ] Publish the explainer and add its link to this README and the pull request
+- [x] Link the recorded demo in this README
+- [ ] Check the final cut against the [AOSSIE video guide](https://github.com/AOSSIE-Org/Info/blob/main/Guides/Videos.md) and include the video, screenshots and AI tools in the pull request
 - [x] [Live deployment on GitHub Pages](https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/)
 
 See [known limitations](docs/limitations.md) and [verification status](ProjectStatus.md).
@@ -222,7 +224,7 @@ To repeat the public Next.js checks, run `node --import tsx scripts/next-fixture
 
 ## 🙌 Contributing
 
-Follow the [contribution guide](https://github.com/AOSSIE-Org/Info/blob/main/CONTRIBUTING.md) and [project instructions](AGENTS.md). Add a failing fixture for a bug, implement the fix and run `npm test`. Inspect visual differences before intentionally updating screenshot baselines. Keep changes inside this project. Disclose AI use and remove private material from prompts. The incubator requires a draft title beginning with `WIP:` while the video is missing.
+Follow the [contribution guide](https://github.com/AOSSIE-Org/Info/blob/main/CONTRIBUTING.md) and [project instructions](AGENTS.md). Add a failing fixture for a bug, implement the fix and run `npm test`. Inspect visual differences before intentionally updating screenshot baselines. Keep changes inside this project. Disclose AI use and remove private material from prompts.
 
 Include screenshots, the video link and the AI tools used in the pull request description. Only the contributor can decide whether to sign [CAA.md](CAA.md).
 
