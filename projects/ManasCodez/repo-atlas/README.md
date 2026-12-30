@@ -5,33 +5,35 @@
 </p>
 <h1 align="center">RepoAtlas</h1>
 <p align="center"><strong>Understand any codebase. Find your first contribution.</strong></p>
+<h2 align="center">
+  <a href="https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/">🚀 Open live app</a>
+  &nbsp; · &nbsp;
+  <a href="https://drive.google.com/file/d/1nETqAJH3xatUavVIJeFsklPAFtGYs1iQ/view?usp=sharing">▶ Watch video demo</a>
+</h2>
 <p align="center">
-  <a href="https://aossie.org/">AOSSIE</a> ·
-  <a href="https://t.me/+bMWGzaMTMa8xN2Ex">Telegram</a> ·
-  <a href="https://x.com/aossie_org">X</a> ·
-  <a href="https://discord.gg/hjUhu33uAn">Discord</a> ·
-  <a href="https://www.linkedin.com/company/aossie/">LinkedIn</a> ·
-  <a href="https://www.youtube.com/@AOSSIE-Org">YouTube</a>
+  <a href="#setup">Run locally</a> ·
+  <a href="#gallery">Screenshots</a> ·
+  <a href="docs/deployment.md">Deployment guide</a> ·
+  <a href="docs/privacy.md">Privacy</a> ·
+  <a href="ProjectStatus.md">Project status</a>
 </p>
 
-RepoAtlas pairs an interactive dependency map with **RepoAtlas AI** to help you understand an unfamiliar web project. Ask how a feature works, follow the answer to the relevant source lines and see which files a change could affect.
+RepoAtlas maps a web project in your browser. **RepoAtlas AI** answers questions about the code, links to the lines behind each answer and highlights the relevant files on the dependency map.
 
-**Incubator project · Work in progress**<br>
-[**Open RepoAtlas**](https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/) · [Run locally](#setup) · [Screenshots](#gallery) · [Project status](ProjectStatus.md) · [Privacy](docs/privacy.md)
-
-[**Watch the RepoAtlas demo on Google Drive**](https://drive.google.com/file/d/1nETqAJH3xatUavVIJeFsklPAFtGYs1iQ/view?usp=sharing) — Import a GitHub repository, trace dependencies, verify an AI answer against the source and export the graph.<br>
-Hosted on GitHub Pages · [Deployment guide](docs/deployment.md)
+**Try it without an account.** Open the live app and choose **Explore an example**. In Pocket Notes, choose **Contribute**, enter `dark theme`, open `src/state/theme.ts` and choose **Explore impact** to see which files depend on it.
 
 ## 🚀 Features
 
-- **[Ask RepoAtlas AI](#ask-repoatlas)** how a feature works, what could break or where to make your first contribution. Ask follow-up questions, inspect cited code and highlight the relevant files on the map.
-- Inspect a public GitHub tree at a pinned commit or choose a ZIP, local folder or previously exported JSON workspace. Review the file selection before parsing.
-- Explore the bundled Pocket Notes sample without signing in. It uses the same parser as imported projects.
-- Follow imports and re-exports through modules and cycles. Compare layouts, drag nodes, undo moves, filter the graph and inspect source ranges. A → B means A imports or depends on B.
-- Search paths, declarations and text with Ctrl/Cmd + K. Use F to focus the selected node and Escape to dismiss the inspector. Browse the Explorer as a keyboard-accessible outline.
-- Try **Contribute** with “dark theme” in Pocket Notes. Inspect `src/state/theme.ts`, then **Explore impact** to follow the path from the renderer to the application entry point. Candidates are suggestions. You decide where edits belong.
-- Follow the tour, bookmark files and save locally. Save again after edits. Use the home screen to reopen, rename, duplicate or delete saved workspaces.
-- Export a versioned JSON workspace, a Markdown inventory, or an SVG, PNG or Mermaid diagram. Sharing offers a link to the application or a public GitHub import.
+- **Import a project.** Paste a public GitHub URL, select a local folder or upload a ZIP. Review the selected files before analysis, or restore an exported JSON workspace.
+- **Explore three levels.** Start with the architecture overview, open a module and select a file. See frameworks, entry points, API endpoints, unresolved references and cycles. Choose **Back to overview** to return to the full map.
+- **Trace a request.** Follow a static `fetch('/api/chat')` call to its matching Next.js route handler when the target is unambiguous. Select an arrow to inspect its source lines. The map also distinguishes imports, re-exports, dynamic imports and framework conventions.
+- **Explore static websites.** Follow HTML pages to their scripts, stylesheets and linked pages, then trace CSS `@import` references. Framework detection also covers Next.js App Router, React, Vite, Express and SvelteKit.
+- **[Ask RepoAtlas AI](#ask-repoatlas).** Choose Ollama, WebLLM or Gemini. Ask about a repository, module, file or connection. Review the exact request, ask follow-ups, open citations and highlight the cited files on the graph.
+- **Inspect the map and conversation side by side.** Drag the sidebar edge to resize it. Questions and answers have separate labels. On mobile, switch between **Answer** and **Map**.
+- **Find a first contribution.** Take the guided tour, bookmark files or describe a change in **Contribute**. Check the suggested starting points against the source and inspect the files a change could affect.
+- **Save and share.** Reopen saved workspaces offline, export a JSON backup or Markdown inventory, and share diagrams as PNG, SVG or Mermaid.
+
+**Keyboard shortcuts** — Ctrl/Cmd + K searches paths, declarations and source text. F focuses the selected node. Escape closes the inspector.
 
 ## 💻 Tech Stack
 
@@ -48,19 +50,16 @@ The application runs as a static site. It needs no application server or databas
 
 ## ✅ Project Checklist
 
-- [x] Local import, dependency inspection, offline workspace and export workflows
-- [x] Desktop and mobile screenshots
-- [x] Documented model selection, request preview and session-only provider keys
+- [x] [Live app on GitHub Pages](https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/) and [demo on Google Drive](https://drive.google.com/file/d/1nETqAJH3xatUavVIJeFsklPAFtGYs1iQ/view?usp=sharing) linked and reachable without signing in
+- [x] [Desktop and mobile screenshots](#gallery), architecture diagram and walkthroughs
+- [x] GitHub, ZIP and folder imports, dependency inspection, offline reload and export checks
+- [x] [Model setup](#model-setup), request preview, session-only keys and [local model evaluation](docs/assistant-study.md)
 - [x] Versioned [retrieval prompts](src/lib/retrieval.ts), [citation checks](src/lib/ai.ts) and [development history](prompts/)
-- [x] Automated tests and [local model evaluation](docs/assistant-study.md)
-- [x] Configure Gemini safety filters and handle blocked responses. Local moderation depends on the selected model.
-- [x] Keep keys in the browser session, support a Gemini request cap and test [quota and rate-limit handling](docs/model-compatibility.md#safeguards-and-limits) with simulated responses
-- [ ] Complete [independent accessibility, privacy and security reviews](security-reviews/implementation-checks.md#independent-review-handoff)
-- [x] Link the recorded demo in this README
-- [ ] Check the final cut against the [AOSSIE video guide](https://github.com/AOSSIE-Org/Info/blob/main/Guides/Videos.md) and include the video, screenshots and AI tools in the pull request
-- [x] [Live deployment on GitHub Pages](https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/)
+- [x] Gemini safety filters, request caps and [rate-limit handling](docs/model-compatibility.md#safeguards-and-limits) tested with simulated responses. Local moderation depends on the selected model.
+- [x] [Accessibility, privacy and provider checks](security-reviews/implementation-checks.md) run by the project team
+- [x] Production build, 55 unit tests and 32 Chromium tests passed. The TypeScript core reached 96.04% line coverage. [See the test scope](ProjectStatus.md#verified-runs).
 
-See [known limitations](docs/limitations.md) and [verification status](ProjectStatus.md).
+**Before submission**, record the [independent reviews](security-reviews/implementation-checks.md#independent-review-handoff), confirm the uploaded video meets the [AOSSIE video guide](https://github.com/AOSSIE-Org/Info/blob/main/Guides/Videos.md) and include the video, screenshots and AI tool disclosures in the pull request. See [known limitations](docs/limitations.md).
 
 ## 🔗 Repository Links
 
@@ -223,6 +222,15 @@ To repeat the public Next.js checks, run `node --import tsx scripts/next-fixture
 [Static frontend](docs/static-frontend.png) · [Next.js overview](docs/next-overview.png) · [Light theme](docs/light-map.png) · [Commerce](docs/commerce.png)
 
 ## 🙌 Contributing
+
+<p align="center">
+  <a href="https://aossie.org/">AOSSIE</a> ·
+  <a href="https://t.me/+bMWGzaMTMa8xN2Ex">Telegram</a> ·
+  <a href="https://x.com/aossie_org">X</a> ·
+  <a href="https://discord.gg/hjUhu33uAn">Discord</a> ·
+  <a href="https://www.linkedin.com/company/aossie/">LinkedIn</a> ·
+  <a href="https://www.youtube.com/@AOSSIE-Org">YouTube</a>
+</p>
 
 Follow the [contribution guide](https://github.com/AOSSIE-Org/Info/blob/main/CONTRIBUTING.md) and [project instructions](AGENTS.md). Add a failing fixture for a bug, implement the fix and run `npm test`. Inspect visual differences before intentionally updating screenshot baselines. Keep changes inside this project. Disclose AI use and remove private material from prompts.
 

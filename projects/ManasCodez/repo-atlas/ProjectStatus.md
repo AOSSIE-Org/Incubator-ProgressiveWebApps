@@ -17,8 +17,10 @@ See [evaluation](docs/evaluation.md) and [limitations](docs/limitations.md). No 
 
 ## Verified runs
 
+- The live app and shared Google Drive viewer returned HTTP 200 without sign-in. The viewer identified `Repoatlas.mp4`. This checks link access only.
+
 - [GitHub Pages](https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/) returned HTTP 200. Chromium opened Pocket Notes, navigated into Configuration and back at 1360 and 390 pixels, opened the AI panel, saved locally and restored the workspace after an offline reload.
 
-- Final Pages-style build and test run with BASE_PATH=/repo-atlas and a synthetic SITE_URL passed 55 Vitest tests and 32 Playwright tests. Svelte diagnostics reported no errors or warnings.
+- The Pages build and test run with `BASE_PATH=/Aossie-Incubator-ProgressiveWebApps` and the deployed `SITE_URL` passed 55 Vitest tests and 32 Playwright tests. Svelte diagnostics reported no errors or warnings.
 - V8 measured 96.04% lines, 95.62% statements, 94.37% branches and 95.73% functions for the TypeScript core. The unit command enforces 90% for each metric. This excludes Svelte UI files.
 - The separate live browser suite passed four tests covering GitHub (including Shudh-India and Commerce) and loopback Ollama. The WebLLM test passed online and offline. See docs/evaluation.md for the model and device.

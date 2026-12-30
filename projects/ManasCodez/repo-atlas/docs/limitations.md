@@ -7,7 +7,7 @@
 - Routing uses literal root-relative URLs and handler filenames. It cannot verify runtime HTTP methods, middleware effects, custom routing, Pages Router APIs or rewrites. Ambiguous matches stay unresolved. Shadowed fetch or client bindings can suppress detection across the file. Svelte files supply paths only. HTML parsing covers external scripts, linked stylesheets and links ending in .html or .htm. CSS parsing covers top-level @import rules. Inline code, runtime-created elements, images, fonts, preprocessors and deployment rewrites are outside this analysis. Root-relative URLs assume the imported root.
 - Only explicit saves persist work. Refresh and reanalysis produce a new workspace. JSON v1 carries sources, layout and progress. Cached explanations remain local. Unknown versions are rejected. No older published format exists.
 - AI checks validate structured fields against the excerpts. Free prose can be wrong. Short excerpts can omit the relevant implementation. Browser model support depends on device, browser, cache and the selected model. Live cloud, cross-browser, native installation and assistive technology verification remain outstanding.
-- No deployment, video, contributor signature, independent audit or manual evaluator ratings are included.
+- The [project README](../README.md) links to the live deployment and demo. Independent reviews and human evaluation remain open.
 
 ## Assistant limits
 
