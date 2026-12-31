@@ -93,6 +93,7 @@ export interface ExportPreview {
   unresolvedPendingCount: number;
   acceptedRedactionCount: number;
   residualMatchCount: number;
+  residualMediumCount: number;
 }
 
 export interface ImportResult {

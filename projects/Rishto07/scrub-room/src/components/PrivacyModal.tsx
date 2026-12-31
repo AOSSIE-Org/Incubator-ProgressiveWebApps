@@ -49,8 +49,10 @@ export function PrivacyModal({
                 Save workspace in browser (IndexedDB)
               </p>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                Off by default (memory-only). When enabled, your current transcript and review
-                decisions persist locally on this device only.
+                Off by default (memory-only). When enabled, your transcript and review decisions are
+                saved locally in <strong>plaintext</strong> inside this browser (redundant raw finding
+                values are omitted). Turning this off or clicking <em>Clear workspace</em> deletes the
+                saved IndexedDB copy automatically.
               </p>
             </div>
             <input
@@ -70,7 +72,7 @@ export function PrivacyModal({
             <ul className="list-disc space-y-1 pl-4">
               <li>Deterministic rules cannot catch every secret, name, or contextual identifier.</li>
               <li>Always inspect the sanitised preview before publishing an archive.</li>
-              <li>Zero telemetry, zero analytics, zero cloud requests in this version.</li>
+              <li>Zero telemetry, zero analytics, and zero automatic network requests on default load. Optional OCR, Browser AI, local Ollama, and Cloud BYOK run only when you explicitly trigger them (BYOK requires per-request payload consent).</li>
               <li>Service worker caches only the static app shell — never your imported files.</li>
             </ul>
           </div>

@@ -205,19 +205,28 @@ export default function App() {
           showToast('Local IndexedDB saving enabled for this device.');
         }
       } else {
-        showToast('Switched to memory-only mode.');
+        const result = await clearAllLocalData();
+        if (result.status === 'deleted') {
+          showToast('Persistence disabled and saved local IndexedDB data deleted.');
+        } else {
+          showToast(result.message);
+        }
       }
     },
     [messages.length, showToast],
   );
 
   const handleClearLocalData = useCallback(async () => {
-    await clearAllLocalData();
-    setPersistEnabled(false);
-    showToast('Deleted saved local IndexedDB data.');
+    const result = await clearAllLocalData();
+    if (result.status === 'deleted') {
+      setPersistEnabled(false);
+      showToast('Deleted saved local IndexedDB data.');
+    } else {
+      showToast(result.message);
+    }
   }, [showToast]);
 
-  const handleClearWorkspace = useCallback(() => {
+  const handleClearWorkspace = useCallback(async () => {
     setMessages([]);
     setFindings([]);
     setStats(null);
@@ -228,7 +237,13 @@ export default function App() {
     setSearchQuery('');
     setCategoryFilter('all');
     setImportError(null);
-    showToast('Workspace cleared from memory.');
+    setPersistEnabled(false);
+    const result = await clearAllLocalData();
+    if (result.status === 'deleted') {
+      showToast('Workspace cleared from memory and local IndexedDB.');
+    } else {
+      showToast(`Workspace cleared from memory. ${result.message}`);
+    }
   }, [showToast]);
 
   const handleUpdateFindingStatus = useCallback(

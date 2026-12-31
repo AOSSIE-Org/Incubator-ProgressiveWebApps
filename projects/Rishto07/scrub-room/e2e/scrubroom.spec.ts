@@ -138,4 +138,39 @@ test.describe('ScrubRoom E2E', () => {
     await expect(page.getByTestId('review-canvas')).toBeVisible();
     await context.setOffline(false);
   });
+
+  test('supports manual selection alongside highlighted findings and emoji', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#transcript-input').fill('### User\n🔐 Email dev@acme.invalid then MANUAL_SECRET_TOKEN here.\n\n### Assistant\nDone.');
+    await page.getByRole('button', { name: 'Analyze transcript' }).click();
+    await expect(page.getByTestId('review-canvas')).toContainText('MANUAL_SECRET_TOKEN');
+
+    const didSelect = await page.evaluate(() => {
+      const root = document.querySelector('[data-testid="review-canvas"]');
+      if (!root) return false;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        const text = node.textContent ?? '';
+        const idx = text.indexOf('MANUAL_SECRET_TOKEN');
+        if (idx !== -1) {
+          const range = document.createRange();
+          range.setStart(node, idx);
+          range.setEnd(node, idx + 'MANUAL_SECRET_TOKEN'.length);
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(range);
+          root.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+          return true;
+        }
+      }
+      return false;
+    });
+
+    expect(didSelect).toBe(true);
+    await page.getByRole('button', { name: 'Sanitised', exact: true }).click();
+    const previewText = await page.getByTestId('sanitized-preview').innerText();
+    expect(previewText).not.toContain('MANUAL_SECRET_TOKEN');
+    expect(previewText).toContain('[REDACTED_001]');
+  });
 });

@@ -101,6 +101,12 @@ export function ExportModal({ open, messages, findings, onClose }: ExportModalPr
                 {preview.unresolvedPendingCount} pending review
               </span>
             )}
+            {preview.residualMediumCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--accent)]">
+                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                {preview.residualMediumCount} residual medium
+              </span>
+            )}
           </div>
           {preview.issues.length > 0 && (
             <ul className="mt-2 space-y-1 text-xs">

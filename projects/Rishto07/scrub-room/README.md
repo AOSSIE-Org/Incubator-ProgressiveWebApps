@@ -21,8 +21,8 @@ AOSSIE's incubator README prefers SvelteKit static adapter as a non-binding pref
 
 ## Live Demo
 
-- **GitHub Pages (CI-deployed mirror):** https://rishto07.github.io/scrub-room/
-- **Standalone deployment mirror:** https://github.com/Rishto07/scrub-room
+- **GitHub Pages (CI-deployed mirror):** [https://rishto07.github.io/scrub-room/](https://rishto07.github.io/scrub-room/)
+- **Standalone deployment mirror:** [https://github.com/Rishto07/scrub-room](https://github.com/Rishto07/scrub-room)
 
 ## Screenshots (Local Playwright Capture)
 
@@ -55,4 +55,6 @@ npm run test:e2e     # Playwright desktop + mobile + axe + offline tests
 ## License & Submission Status
 
 - Licensed under **GPL-3.0-only** to match `AOSSIE-Org/Incubator-ProgressiveWebApps`.
-- **Submission status:** Signed `CAA.md` (`Rishto07`, `2026-12-23`), 39 redacted chronological `prompts/` files, lowercase project directory (`projects/Rishto07/scrub-room/`), and live GitHub Pages deployment are complete. Demo video attachment and maintainer review of draft PR #1 are pending.
+- **Submission status:** Signed `CAA.md` (`Rishto07`, `2026-12-23`), 39 redacted chronological `prompts/` files, lowercase project directory (`projects/Rishto07/scrub-room/`), `brand/` guidelines, AI-assisted `security-reviews/`, and live GitHub Pages deployment are complete. Demo video attachment and independent human peer audit (`AUDIT-01` / `AUDIT-02`) are pending.
+- **Share & Support Buttons:** Native Web Share API / clipboard Share is used (zero extra dependencies, zero automatic network requests). `@aossie-org/social-share-button` v1.2.0 was audited (MIT, zero runtime deps, zero `fetch`/cookie/storage calls) and can be adopted once desired; `SupportUsButton` (`WEB-11`) is deferred pending mentor clarification.
+- **Historical Reports:** Earlier phase engineering notes are preserved under `docs/archive/`.

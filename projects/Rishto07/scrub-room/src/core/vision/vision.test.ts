@@ -91,3 +91,26 @@ describe('Browser NER vs Browser LLM distinction', () => {
     expect(llmAvail.models?.[0]).toBe('onnx-community/Qwen2.5-0.5B-Instruct');
   });
 });
+
+describe('binary PNG metadata chunk inspection (helper only — jsdom)', () => {
+  it('checks pure byte-scanner helper only; real Canvas export stripping is verified in Playwright E2E', () => {
+    const textChunkMarker = new TextEncoder().encode('tEXt');
+    const authorSecret = new TextEncoder().encode('Author\0SECRET_USER');
+    const dirtyBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, ...textChunkMarker, ...authorSecret]);
+    const cleanBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+    const containsBytes = (haystack: Uint8Array, needle: Uint8Array) => {
+      outer: for (let i = 0; i <= haystack.length - needle.length; i += 1) {
+        for (let j = 0; j < needle.length; j += 1) {
+          if (haystack[i + j] !== needle[j]) continue outer;
+        }
+        return true;
+      }
+      return false;
+    };
+
+    expect(containsBytes(dirtyBytes, textChunkMarker)).toBe(true);
+    expect(containsBytes(cleanBytes, textChunkMarker)).toBe(false);
+    expect(containsBytes(cleanBytes, authorSecret)).toBe(false);
+  });
+});

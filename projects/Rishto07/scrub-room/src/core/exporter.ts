@@ -27,6 +27,7 @@ export function buildExportPreview(messages: ConversationMessage[], findings: Fi
   const acceptedRedactionCount = findings.filter((f) => f.status === 'accepted').length;
 
   let residualMatchCount = 0;
+  let residualMediumCount = 0;
   let prevRole: ConversationMessage['role'] | null = null;
 
   sanitizedMessages.forEach((msg, index) => {
@@ -59,10 +60,15 @@ export function buildExportPreview(messages: ConversationMessage[], findings: Fi
     }
     prevRole = msg.role;
 
-    // Residual scan on sanitised content for high-confidence accepted categories
-    const residual = detectInText(msg.id, content).findings.filter((f) => f.confidence === 'high');
-    if (residual.length > 0) {
-      residualMatchCount += residual.length;
+    // Residual scan on sanitised content for high- and medium-confidence patterns
+    const residualFindings = detectInText(msg.id, content).findings;
+    const residualHigh = residualFindings.filter((f) => f.confidence === 'high');
+    const residualMedium = residualFindings.filter((f) => f.confidence === 'medium');
+    if (residualHigh.length > 0) {
+      residualMatchCount += residualHigh.length;
+    }
+    if (residualMedium.length > 0) {
+      residualMediumCount += residualMedium.length;
     }
 
     files.push({
@@ -90,12 +96,21 @@ export function buildExportPreview(messages: ConversationMessage[], findings: Fi
     });
   }
 
+  if (residualMediumCount > 0) {
+    issues.push({
+      level: 'warning',
+      code: 'RESIDUAL_MEDIUM_CONFIDENCE',
+      message: `${residualMediumCount} medium-confidence pattern(s) (e.g. env secrets, phones, IDs, or IPs) still appear in the sanitised output.`,
+    });
+  }
+
   return {
     files,
     issues,
     unresolvedPendingCount,
     acceptedRedactionCount,
     residualMatchCount,
+    residualMediumCount,
   };
 }
 
