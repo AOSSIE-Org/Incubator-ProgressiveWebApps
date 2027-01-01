@@ -230,6 +230,21 @@ describe('structured account verification form PII regression', () => {
     }
   });
 
+  it('handles 2-column OCR layout without matching names as ZIP codes', () => {
+    const twoCol = [
+      'EXPIRY DATE (MM/YY): SECURITY CODE (CVV):',
+      '09/29 999',
+      'CARDHOLDER NAME: BILLING ZIP/POSTAL CODE:',
+      'Johnathan Doe 10001',
+    ].join('\n');
+    const { findings } = detectInText('two-col', twoCol, { includeExampleDomains: true });
+    const values = findings.map((f) => f.value);
+    expect(values).toContain('09/29');
+    expect(values).toContain('999');
+    expect(values).toContain('10001');
+    expect(values).not.toContain('Johnathan');
+  });
+
   it('maps multi-line label -> value pair ONLY onto the value bounding box', () => {
     const words: OcrWordBox[] = [
       { text: 'FULL', confidence: 98, lineIndex: 0, bbox: { x: 10, y: 10, width: 40, height: 14 } },

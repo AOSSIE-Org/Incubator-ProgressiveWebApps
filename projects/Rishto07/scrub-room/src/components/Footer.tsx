@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExternalLink, Share2, X } from 'lucide-react';
 
 interface FooterProps {
@@ -8,6 +8,15 @@ interface FooterProps {
 
 export function Footer({ onOpenPrivacy, onNotify }: FooterProps) {
   const [termsOpen, setTermsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!termsOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTermsOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [termsOpen]);
 
   const handleShare = async () => {
     const shareData = {

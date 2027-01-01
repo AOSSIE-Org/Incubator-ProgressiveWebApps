@@ -301,8 +301,11 @@ const DETECTOR_RULES: DetectorRule[] = [
     confidence: 'high',
     priority: 71,
     reason: 'Card expiry date field value',
-    pattern: () => /\b(?:EXPIRY(?:\s+DATE)?|EXP(?:IRATION)?|VALID\s+THRU)(?:\s*\([^)]*\))?\s*:\s*(?:\r?\n[ \t]*)?((?:0[1-9]|1[0-2])\/\d{2,4})\b/gi,
-    extractSpan: (m) => extractCapturedValueSpan(m, 1),
+    pattern: () => /\b((?:0[1-9]|1[0-2])\/\d{2}(?:\d{2})?)\b/g,
+    validate: (_val, fullText, start) => {
+      const before = fullText.slice(Math.max(0, start - 90), start).toLowerCase();
+      return /(?:expiry|exp(?:iration)?|valid\s+thru)/.test(before);
+    },
   },
   {
     id: 'form-cvv',
@@ -310,8 +313,12 @@ const DETECTOR_RULES: DetectorRule[] = [
     confidence: 'high',
     priority: 71,
     reason: 'Card security code (CVV/CVC) field value',
-    pattern: () => /\b(?:SECURITY\s+CODE(?:\s*\(CVV\))?|CVV2?|CVC2?)\s*:\s*(?:\r?\n[ \t]*)?(\d{3,4})\b/gi,
-    extractSpan: (m) => extractCapturedValueSpan(m, 1),
+    pattern: () => /\b(\d{3,4})\b/g,
+    validate: (val, fullText, start) => {
+      if (val.length === 4 && /^(?:19|20)\d{2}$/.test(val)) return false;
+      const before = fullText.slice(Math.max(0, start - 90), start).toLowerCase();
+      return /(?:security\s+code|\bcvv2?\b|\bcvc2?\b)/.test(before);
+    },
   },
   {
     id: 'form-zip-postal',
@@ -319,8 +326,11 @@ const DETECTOR_RULES: DetectorRule[] = [
     confidence: 'medium',
     priority: 69,
     reason: 'ZIP / postal code field value',
-    pattern: () => /\b(?:BILLING\s+)?(?:ZIP(?:\/POSTAL)?|POSTAL)(?:\s+CODE)?\s*:\s*(?:\r?\n[ \t]*)?([A-Za-z0-9][A-Za-z0-9 -]{2,10})\b/gi,
-    extractSpan: (m) => extractCapturedValueSpan(m, 1),
+    pattern: () => /\b(\d{5}(?:-\d{4})?)\b/g,
+    validate: (_val, fullText, start) => {
+      const before = fullText.slice(Math.max(0, start - 90), start).toLowerCase();
+      return /(?:\bzip\b|\bpostal\b)/.test(before);
+    },
   },
   {
     id: 'form-street-address',

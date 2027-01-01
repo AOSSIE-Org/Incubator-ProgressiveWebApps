@@ -77,8 +77,15 @@ export function AIReviewPanel({
   const [ollamaStatus, setOllamaStatus] = useState<string | null>(null);
   const [ollamaErrorKind, setOllamaErrorKind] = useState<OllamaErrorKind | null>(null);
   const isHttpsOrigin = typeof window !== 'undefined' && window.location.protocol === 'https:';
-  const ollamaOriginsPowerShell = '$env:OLLAMA_ORIGINS="https://rishto07.github.io,http://localhost:5173,http://127.0.0.1:5173"';
-  const ollamaOriginsUnix = 'export OLLAMA_ORIGINS="https://rishto07.github.io,http://localhost:5173,http://127.0.0.1:5173"';
+  const originsList = useMemo(() => {
+    const base = ['https://rishto07.github.io', 'http://localhost:5173', 'http://127.0.0.1:5173'];
+    if (typeof window !== 'undefined' && window.location.origin && !base.includes(window.location.origin)) {
+      base.unshift(window.location.origin);
+    }
+    return base.join(',');
+  }, []);
+  const ollamaOriginsPowerShell = `$env:OLLAMA_ORIGINS="${originsList}"`;
+  const ollamaOriginsUnix = `export OLLAMA_ORIGINS="${originsList}"`;
 
   // Cloud BYOK state (API key held strictly in memory, cleared on close/unmount option)
   const [cloudVendor, setCloudVendor] = useState<CloudVendor>('openai');
