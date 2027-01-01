@@ -8,8 +8,13 @@ import {
   validateImageFile,
   verifyMaskedPixels,
 } from './imageSanitizer';
-import { mapOcrFindingsToRegions } from './ocrEngine';
-import type { OcrWordBox } from './types';
+import {
+  computeUpscaleFactor,
+  mapOcrFindingsToRegions,
+  mergeSameLineRegions,
+  shouldInvertForDarkMode,
+} from './ocrEngine';
+import type { OcrWordBox, RedactionRegion } from './types';
 
 describe('image validation & adversarial safety', () => {
   it('accepts PNG, JPEG, and WebP and rejects SVG/HTML/empty/oversized', () => {
@@ -63,21 +68,99 @@ describe('permanent opaque pixel masking verification', () => {
   });
 });
 
+describe('OCR preprocessing helpers', () => {
+  it('computes safe upscale factors for small screenshots', () => {
+    expect(computeUpscaleFactor(640, 400)).toBe(2);
+    expect(computeUpscaleFactor(1200, 720)).toBe(1.5);
+    expect(computeUpscaleFactor(1920, 1080)).toBe(1);
+  });
+
+  it('detects dark-mode screenshots from mean luminance', () => {
+    const dark = new Uint8ClampedArray(40 * 4);
+    for (let i = 0; i < 40; i += 1) {
+      dark[i * 4] = 25;
+      dark[i * 4 + 1] = 25;
+      dark[i * 4 + 2] = 30;
+      dark[i * 4 + 3] = 255;
+    }
+    const light = new Uint8ClampedArray(40 * 4).fill(245);
+    expect(shouldInvertForDarkMode(dark)).toBe(true);
+    expect(shouldInvertForDarkMode(light)).toBe(false);
+  });
+});
+
 describe('OCR finding-to-bounding-box mapping', () => {
-  it('maps detected email and token spans to padded bounding boxes', () => {
+  it('maps detected email and token spans to padded bounding boxes with masked previews', () => {
     const words: OcrWordBox[] = [
-      { text: 'Email:', confidence: 95, bbox: { x: 10, y: 10, width: 50, height: 18 } },
-      { text: 'dev.alex@acme.invalid', confidence: 91, bbox: { x: 68, y: 10, width: 160, height: 18 } },
-      { text: 'Key:', confidence: 94, bbox: { x: 10, y: 40, width: 36, height: 18 } },
-      { text: 'ghp_000000000000000000000000000000000000', confidence: 88, bbox: { x: 54, y: 40, width: 290, height: 18 } },
+      { text: 'Email:', confidence: 95, lineIndex: 0, bbox: { x: 10, y: 10, width: 50, height: 18 } },
+      { text: 'dev.alex@acme.invalid', confidence: 91, lineIndex: 0, bbox: { x: 68, y: 10, width: 160, height: 18 } },
+      { text: 'Key:', confidence: 94, lineIndex: 1, bbox: { x: 10, y: 40, width: 36, height: 18 } },
+      { text: 'ghp_000000000000000000000000000000000000', confidence: 88, lineIndex: 1, bbox: { x: 54, y: 40, width: 290, height: 18 } },
     ];
     const fullText = words.map((w) => w.text).join(' ');
     const regions = mapOcrFindingsToRegions(words, fullText);
     expect(regions).toHaveLength(2);
     expect(regions[0]!.category).toBe('email');
     expect(regions[0]!.rect.x).toBe(64);
+    expect(regions[0]!.preview).toContain('••••');
     expect(regions[1]!.category).toBe('api_key');
     expect(regions[1]!.status).toBe('accepted');
+  });
+
+  it('scales coordinates back accurately from a 2x upscaled canvas and maps multi-word spans', () => {
+    const words: OcrWordBox[] = [
+      { text: 'Authorization:', confidence: 96, lineIndex: 0, bbox: { x: 20, y: 20, width: 160, height: 32 } },
+      { text: 'Bearer', confidence: 95, lineIndex: 0, bbox: { x: 190, y: 20, width: 90, height: 32 } },
+      { text: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U', confidence: 92, lineIndex: 0, bbox: { x: 290, y: 20, width: 420, height: 32 } },
+    ];
+    const fullText = words.map((w) => w.text).join(' ');
+    const regions = mapOcrFindingsToRegions(words, fullText, { scaleX: 2, scaleY: 2, padding: 4 });
+    expect(regions.length).toBeGreaterThanOrEqual(1);
+    // JWT token bbox (x=290, y=20, w=420, h=32) scaled by 2x with 4px pad => x=141, y=6, w=218, h=24.
+    const jwtRegion = regions[0]!;
+    expect(jwtRegion.rect).toEqual({ x: 141, y: 6, width: 218, height: 24 });
+  });
+
+  it('merges overlapping same-line regions of the same category', () => {
+    const r1: RedactionRegion = {
+      id: 'a',
+      rect: { x: 10, y: 20, width: 50, height: 18 },
+      source: 'ocr',
+      status: 'pending',
+      category: 'email',
+      label: 'Email',
+      confidence: 90,
+    };
+    const r2: RedactionRegion = {
+      id: 'b',
+      rect: { x: 58, y: 20, width: 60, height: 18 },
+      source: 'ocr',
+      status: 'accepted',
+      category: 'email',
+      label: 'Email',
+      confidence: 80,
+    };
+    const merged = mergeSameLineRegions([r1, r2], 6);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]!.rect).toEqual({ x: 10, y: 20, width: 108, height: 18 });
+    expect(merged[0]!.status).toBe('accepted');
+    expect(merged[0]!.confidence).toBe(85);
+  });
+
+  it('detects API key, email, JWT, and local file path in a synthetic screenshot transcript', () => {
+    const fakeJwt = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0In0.abc123def456ghi789';
+    const lines: OcrWordBox[] = [
+      { text: 'ghp_1234567890abcdefghijklmnopqrstuvwx1234', confidence: 90, lineIndex: 0, bbox: { x: 10, y: 10, width: 260, height: 16 } },
+      { text: 'dev.alice@acme.invalid', confidence: 94, lineIndex: 1, bbox: { x: 10, y: 36, width: 140, height: 16 } },
+      { text: fakeJwt, confidence: 89, lineIndex: 2, bbox: { x: 10, y: 62, width: 320, height: 16 } },
+      { text: 'C:\\Users\\alice\\secrets\\keys.env', confidence: 93, lineIndex: 3, bbox: { x: 10, y: 88, width: 220, height: 16 } },
+    ];
+    const fullText = lines.map((w) => w.text).join('\n');
+    const regions = mapOcrFindingsToRegions(lines, fullText);
+    const categories = new Set(regions.map((r) => r.category));
+    expect(categories.has('api_key')).toBe(true);
+    expect(categories.has('email')).toBe(true);
+    expect(categories.has('file_path')).toBe(true);
   });
 });
 

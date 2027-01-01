@@ -34,6 +34,8 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [ocrProgress, setOcrProgress] = useState<{ status: string; progress: number } | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
+  const [zoom, setZoom] = useState<number>(1);
 
   // Manual rectangle draw state
   const [drawStart, setDrawStart] = useState<{ x: number; y: number } | null>(null);
@@ -188,14 +190,17 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
         signal: controller.signal,
         onProgress: setOcrProgress,
       });
-      const suggested = mapOcrFindingsToRegions(ocrResult.words, ocrResult.text);
+      const suggested = mapOcrFindingsToRegions(ocrResult.words, ocrResult.text, {
+        scaleX: ocrResult.scaleX,
+        scaleY: ocrResult.scaleY,
+      });
       updateItem(activeItem.id, (it) => ({
         ...it,
         ocrResult,
         regions: [...it.regions.filter((r) => r.source === 'manual'), ...suggested],
       }));
       onStatus?.(
-        `OCR complete (${ocrResult.confidence}% confidence, ${suggested.length} suggested region(s)).`,
+        `OCR complete (${ocrResult.confidence}% confidence${ocrResult.inverted ? ', dark-mode inverted' : ''}, ${suggested.length} suggested region(s)).`,
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'OCR failed.');
@@ -239,10 +244,20 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
 
   const removeRegion = (regionId: string) => {
     if (!activeItem) return;
+    if (selectedRegionId === regionId) setSelectedRegionId(null);
     updateItem(activeItem.id, (it) => ({
       ...it,
       regions: it.regions.filter((r) => r.id !== regionId),
     }));
+  };
+
+  const applyAllRegions = () => {
+    if (!activeItem) return;
+    updateItem(activeItem.id, (it) => ({
+      ...it,
+      regions: it.regions.map((r) => ({ ...r, status: 'accepted' })),
+    }));
+    onStatus?.(`Applied all ${activeItem.regions.length} redaction region(s).`);
   };
 
   if (items.length === 0) {
@@ -260,6 +275,20 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
           masks, and export a fresh raster image with EXIF/XMP metadata stripped and covered pixels
           permanently overwritten.
         </p>
+
+        {activeItem && (activeItem.regions.some((r) => r.status === 'pending') || (activeItem.ocrResult && activeItem.ocrResult.confidence < 65)) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-2 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/25 px-3 py-1.5 text-[11px] text-[var(--accent-text)]"
+          >
+            <strong>Leak Self-Check:</strong>{' '}
+            {activeItem.regions.some((r) => r.status === 'pending') &&
+              `${activeItem.regions.filter((r) => r.status === 'pending').length} suggested region(s) are still unreviewed (pending). `}
+            {activeItem.ocrResult && activeItem.ocrResult.confidence < 65 &&
+              `OCR confidence is low (${activeItem.ocrResult.confidence}%) — inspect closely and draw manual masks where needed.`}
+          </div>
+        )}
 
         {errorMsg && (
           <div role="alert" className="mt-4 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-4 py-3 text-xs text-[var(--danger)]">
@@ -393,7 +422,11 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
               className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--surface-muted)] disabled:opacity-45"
             >
               <ScanText className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-              {ocrProgress ? `OCR ${ocrProgress.progress}%` : 'Run Offline OCR'}
+              {ocrProgress
+                ? `${ocrProgress.progress}%`
+                : activeItem?.ocrResult
+                  ? 'Re-run scan'
+                  : 'Auto-Detect Sensitive Info'}
             </button>
             {ocrProgress && (
               <button
@@ -404,7 +437,7 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
                 }}
                 className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] px-2 py-1.5 text-xs"
               >
-                <Square className="h-3 w-3" aria-hidden="true" /> Stop
+                <Square className="h-3 w-3" aria-hidden="true" /> Cancel
               </button>
             )}
             <button
@@ -441,6 +474,16 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
               <option value="image/jpeg">JPEG</option>
               <option value="image/webp">WebP</option>
             </select>
+            <select
+              aria-label="Preview zoom"
+              value={zoom}
+              onChange={(e) => setZoom(Number(e.target.value))}
+              className="rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-1.5 text-xs"
+            >
+              <option value={1}>100%</option>
+              <option value={1.5}>150%</option>
+              <option value={2}>200%</option>
+            </select>
             <button
               type="button"
               onClick={() => void handleExportActive()}
@@ -458,6 +501,20 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
           </p>
         )}
 
+        {activeItem && (activeItem.regions.some((r) => r.status === 'pending') || (activeItem.ocrResult && activeItem.ocrResult.confidence < 65)) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-2 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/25 px-3 py-1.5 text-[11px] text-[var(--accent-text)]"
+          >
+            <strong>Leak Self-Check:</strong>{' '}
+            {activeItem.regions.some((r) => r.status === 'pending') &&
+              `${activeItem.regions.filter((r) => r.status === 'pending').length} suggested region(s) are still unreviewed (pending). `}
+            {activeItem.ocrResult && activeItem.ocrResult.confidence < 65 &&
+              `OCR confidence is low (${activeItem.ocrResult.confidence}%) — inspect closely and draw manual masks where needed.`}
+          </div>
+        )}
+
         {errorMsg && (
           <div role="alert" className="mb-2 rounded-md border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]">
             {errorMsg}
@@ -471,6 +528,7 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               data-testid="screenshot-canvas"
+              style={{ transform: zoom > 1 ? `scale(${zoom})` : undefined, transformOrigin: 'top left' }}
               className="relative inline-block select-none touch-none"
             >
               <img
@@ -494,12 +552,13 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
                     : r.status === 'rejected'
                       ? 'bg-transparent border-[var(--border-strong)] border-dashed'
                       : 'bg-[var(--mark-pending)]/45 border-[var(--accent)]';
+                const isSelected = selectedRegionId === r.id;
                 return (
                   <div
                     key={r.id}
                     style={{ left, top, width, height }}
                     title={`${r.label} (${r.status})`}
-                    className={`pointer-events-none absolute border ${cls}`}
+                    className={`pointer-events-none absolute border ${cls} ${isSelected ? 'ring-2 ring-[var(--accent)] ring-offset-1' : ''}`}
                   />
                 );
               })}
@@ -525,64 +584,100 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
       {/* Right panel: regions */}
       <aside aria-label="Image redaction regions" className="flex min-h-0 flex-col border-t border-[var(--border)] bg-[var(--surface)] lg:border-l lg:border-t-0">
         <div className="border-b border-[var(--border)] px-3.5 py-3">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Regions ({activeItem?.regions.length ?? 0})
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Regions ({activeItem?.regions.length ?? 0})
+            </h2>
+            {activeItem && activeItem.regions.some((r) => r.status !== 'accepted') && (
+              <button
+                type="button"
+                onClick={applyAllRegions}
+                className="rounded border border-[var(--border-strong)] px-2 py-0.5 text-[10px] font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
+              >
+                Apply all
+              </button>
+            )}
+          </div>
           {activeItem?.ocrResult && (
             <p className="mt-1 text-[11px] text-[var(--text-subtle)]">
               OCR: {activeItem.ocrResult.words.length} words · {activeItem.ocrResult.confidence}% avg confidence · {activeItem.ocrResult.durationMs}ms
+              {activeItem.ocrResult.inverted ? ' · dark-mode inverted' : ''}
             </p>
           )}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           {!activeItem || activeItem.regions.length === 0 ? (
             <p className="px-2 py-6 text-center text-xs text-[var(--text-muted)]">
-              No redaction regions yet. Drag on the image or run Offline OCR.
+              No redaction regions yet. Drag on the image or click Auto-Detect Sensitive Info.
             </p>
           ) : (
             <ul className="space-y-1.5">
-              {activeItem.regions.map((r) => (
-                <li key={r.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-[var(--text)]">{r.label}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeRegion(r.id)}
-                      aria-label={`Delete ${r.label} region`}
-                      className="text-[var(--text-subtle)] hover:text-[var(--danger)]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <p className="font-mono-doc mt-0.5 text-[10px] text-[var(--text-subtle)]">
-                    {r.rect.x},{r.rect.y} · {r.rect.width}×{r.rect.height}px · {r.source}
-                  </p>
-                  <div className="mt-2 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setRegionStatus(r.id, 'accepted')}
-                      className={`inline-flex flex-1 items-center justify-center gap-1 rounded px-2 py-1 text-[11px] font-medium ${
-                        r.status === 'accepted'
-                          ? 'bg-[var(--text)] text-[var(--bg)]'
-                          : 'border border-[var(--border-strong)] text-[var(--text)]'
-                      }`}
-                    >
-                      <Check className="h-3 w-3" aria-hidden="true" /> Mask
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRegionStatus(r.id, 'rejected')}
-                      className={`inline-flex flex-1 items-center justify-center gap-1 rounded px-2 py-1 text-[11px] font-medium ${
-                        r.status === 'rejected'
-                          ? 'bg-[var(--surface-muted)] font-semibold text-[var(--text)]'
-                          : 'border border-[var(--border-strong)] text-[var(--text-muted)]'
-                      }`}
-                    >
-                      <X className="h-3 w-3" aria-hidden="true" /> Keep
-                    </button>
-                  </div>
-                </li>
-              ))}
+              {activeItem.regions.map((r) => {
+                const isSelected = selectedRegionId === r.id;
+                return (
+                  <li
+                    key={r.id}
+                    onClick={() => setSelectedRegionId(r.id)}
+                    className={`cursor-pointer rounded-lg border bg-[var(--bg)] p-2.5 text-xs ${
+                      isSelected ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-[var(--text)]">{r.label}</span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeRegion(r.id);
+                        }}
+                        aria-label={`Delete ${r.label} region`}
+                        className="text-[var(--text-subtle)] hover:text-[var(--danger)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    {r.preview && (
+                      <p className="font-mono-doc mt-1 text-[10px] text-[var(--text-muted)]">
+                        {r.preview}
+                        {r.confidence !== undefined ? ` · ${r.confidence}% conf` : ''}
+                      </p>
+                    )}
+                    <p className="font-mono-doc mt-0.5 text-[10px] text-[var(--text-subtle)]">
+                      {r.rect.x},{r.rect.y} · {r.rect.width}×{r.rect.height}px · {r.source}
+                    </p>
+                    <div className="mt-2 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setRegionStatus(r.id, 'accepted');
+                        }}
+                        className={`inline-flex flex-1 items-center justify-center gap-1 rounded px-2 py-1 text-[11px] font-medium ${
+                          r.status === 'accepted'
+                            ? 'bg-[var(--text)] text-[var(--bg)]'
+                            : 'border border-[var(--border-strong)] text-[var(--text)]'
+                        }`}
+                      >
+                        <Check className="h-3 w-3" aria-hidden="true" /> Mask
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setRegionStatus(r.id, 'rejected');
+                        }}
+                        className={`inline-flex flex-1 items-center justify-center gap-1 rounded px-2 py-1 text-[11px] font-medium ${
+                          r.status === 'rejected'
+                            ? 'bg-[var(--surface-muted)] font-semibold text-[var(--text)]'
+                            : 'border border-[var(--border-strong)] text-[var(--text-muted)]'
+                        }`}
+                      >
+                        <X className="h-3 w-3" aria-hidden="true" /> Keep
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

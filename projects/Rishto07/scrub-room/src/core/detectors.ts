@@ -144,6 +144,21 @@ const DETECTOR_RULES: DetectorRule[] = [
     pattern: () => /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
   },
   {
+    id: 'url-query-token',
+    category: 'api_key',
+    confidence: 'high',
+    priority: 87,
+    reason: 'URL query parameter containing a secret or token',
+    pattern: () => /[?&](?:api_?key|access_?token|auth_?token|token|secret|signature|sig|X-Amz-Signature|X-Goog-Signature)=([^&\s'"`<>#]{8,256})/gi,
+    extractSpan: (m) => {
+      const val = m[1];
+      if (!val) return null;
+      const relStart = m[0].lastIndexOf(val);
+      return relStart >= 0 ? [relStart, relStart + val.length] : null;
+    },
+    validate: (val) => !isLikelyPlaceholderValue(val),
+  },
+  {
     id: 'auth-header',
     category: 'auth_header',
     confidence: 'high',

@@ -19,12 +19,15 @@ export interface RedactionRegion {
   category: FindingCategory | 'manual';
   label: string;
   confidence?: number;
+  /** Masked preview snippet (never exposes raw secret value in UI). */
+  preview?: string;
 }
 
 export interface OcrWordBox {
   text: string;
   confidence: number;
   bbox: PixelRect;
+  lineIndex?: number;
 }
 
 export interface OcrResult {
@@ -33,6 +36,11 @@ export interface OcrResult {
   words: OcrWordBox[];
   durationMs: number;
   language: string;
+  /** Scale factor applied to width/height during OCR preprocessing (e.g. 2 means coords are 2× original). */
+  scaleX?: number;
+  scaleY?: number;
+  /** Whether image colors were inverted before OCR to improve dark-mode screenshot recognition. */
+  inverted?: boolean;
 }
 
 export interface ScreenshotItem {

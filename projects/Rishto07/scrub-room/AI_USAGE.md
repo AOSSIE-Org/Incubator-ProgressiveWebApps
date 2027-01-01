@@ -2,8 +2,12 @@
 
 Following [AOSSIE's AI Policy](https://github.com/AOSSIE-Org/Info/blob/main/CONTRIBUTING.md#using-ai):
 
-- **AI-assisted development:** Phase 04 implementation, test authoring, and documentation were developed interactively with Antigravity (AI coding assistant).
-- **Human verification & accountability:** All outputs are intended to be reviewed, run, and understood by the human contributor (`Rishto07`) before any upstream PR submission.
-- **No fabricated history:** No fake transcripts or synthetic approval records are included. See `prompts/README.md` for the transcript export workflow and honest completeness notes.
-- **No VEIL source copied:** All detectors, importers, exporters, and UI components in ScrubRoom are original implementations.
-- **Zero runtime AI in Phase 04:** ScrubRoom's Phase 04 workspace operates 100% deterministically with no active AI API calls or fake AI controls. Optional local/browser/BYO AI contextual review is specified for Phase 05 via `src/core/aiProvider.ts`.
+- **AI-assisted development:** ScrubRoom's implementation, test authoring, security remediation, and documentation were developed interactively with Antigravity (Gemini coding assistant).
+- **Human verification & accountability:** All code, tests, and documentation are reviewed, run locally, and owned by the human contributor (`Rishto07`) for upstream PR submission.
+- **Prompt history:** 39 redacted chronological prompt/response files (`0001-prompt.md` – `0039-prompt.md`) are archived under [`prompts/`](prompts/README.md).
+- **Original implementation:** All detectors, importers, exporters, and UI components in ScrubRoom are original implementations (zero copied VEIL source).
+- **Runtime AI modes (opt-in only):** Default load and deterministic redaction run 100% locally with zero AI/network calls. Optional user-triggered modes include:
+  - **Browser NER** (`@huggingface/transformers`, `Xenova/bert-base-NER`, opt-in download)
+  - **Browser LLM** (`@huggingface/transformers`, `onnx-community/Qwen2.5-0.5B-Instruct`, opt-in download)
+  - **Local Ollama** (`127.0.0.1` / `localhost` validated endpoints)
+  - **Cloud BYOK** (OpenAI / Gemini; in-memory key only, deterministic pre-redaction, payload preview + per-call user consent)

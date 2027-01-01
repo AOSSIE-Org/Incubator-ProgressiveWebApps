@@ -5,8 +5,10 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   Filter,
+  HelpCircle,
   Moon,
   Plus,
   Redo2,
@@ -20,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { AIReviewPanel } from './components/AIReviewPanel';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { ExportModal } from './components/ExportModal';
 import { Footer } from './components/Footer';
 import { HighlightEditor } from './components/HighlightEditor';
@@ -30,6 +33,12 @@ import type { AIReviewResponse } from './core/aiProvider';
 import { detectInMessages, maskPreview } from './core/detectors';
 import { markMessageAIFindingsStale, mergeHybridFindings } from './core/hybridEngine';
 import { importConversationText } from './core/importer';
+import {
+  REDACTION_PRESETS,
+  loadSavedPresetId,
+  savePresetId,
+  type RedactionPresetId,
+} from './core/presets';
 import { applyRedactionsToText, PseudonymSession } from './core/pseudonymizer';
 import { clearAllLocalData, loadWorkspaceOptIn, saveWorkspaceOptIn } from './core/storage';
 import {
@@ -66,6 +75,8 @@ export default function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [presetId, setPresetId] = useState<RedactionPresetId>(() => loadSavedPresetId());
   const [mobileFindingsOpen, setMobileFindingsOpen] = useState(false);
   const [persistEnabled, setPersistEnabled] = useState(false);
   const [isOffline, setIsOffline] = useState(typeof navigator !== 'undefined' ? !navigator.onLine : false);
@@ -428,6 +439,24 @@ export default function App() {
     [filteredFindings, selectedFindingId],
   );
 
+  const handleApplyPreset = useCallback(
+    (nextId: RedactionPresetId) => {
+      setPresetId(nextId);
+      savePresetId(nextId);
+      const preset = REDACTION_PRESETS.find((p) => p.id === nextId);
+      if (!preset || findings.length === 0) return;
+      const acceptSet = new Set(preset.acceptCategories);
+      const updated = findings.map((f) =>
+        f.category === 'manual'
+          ? f
+          : { ...f, status: acceptSet.has(f.category) ? ('accepted' as const) : ('pending' as const) },
+      );
+      commitFindings(updated);
+      showToast(`Applied preset: ${preset.label}.`);
+    },
+    [commitFindings, findings, showToast],
+  );
+
   // Keyboard shortcuts (ignored while typing inside inputs/textareas).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -435,12 +464,24 @@ export default function App() {
         setExportOpen(false);
         setAiPanelOpen(false);
         setPrivacyOpen(false);
+        setShortcutsOpen(false);
         setMobileFindingsOpen(false);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && messages.length > 0) {
+        e.preventDefault();
+        runDetection(messages);
+        showToast('Re-ran local redaction scan.');
         return;
       }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) handleRedo();
@@ -452,12 +493,18 @@ export default function App() {
         handleRedo();
         return;
       }
-      if (e.key === ']') {
+      if (e.key === ']' || e.key.toLowerCase() === 'j') {
         e.preventDefault();
         jumpFinding(1);
-      } else if (e.key === '[') {
+      } else if (e.key === '[' || e.key.toLowerCase() === 'k') {
         e.preventDefault();
         jumpFinding(-1);
+      } else if (e.key === ' ' && selectedFindingId) {
+        e.preventDefault();
+        const cur = findings.find((f) => f.id === selectedFindingId);
+        if (cur) {
+          handleUpdateFindingStatus(cur.id, cur.status === 'accepted' ? 'rejected' : 'accepted');
+        }
       } else if (e.key === 'a' && selectedFindingId) {
         handleUpdateFindingStatus(selectedFindingId, 'accepted');
       } else if (e.key === 'r' && selectedFindingId) {
@@ -466,7 +513,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleRedo, handleUndo, handleUpdateFindingStatus, jumpFinding, selectedFindingId]);
+  }, [findings, handleRedo, handleUndo, handleUpdateFindingStatus, jumpFinding, messages, runDetection, selectedFindingId, showToast]);
 
   const categoriesPresent = useMemo(() => {
     const set = new Set<FindingCategory>();
@@ -536,6 +583,19 @@ export default function App() {
               ))}
             </select>
           </div>
+          <select
+            value={presetId}
+            onChange={(e) => handleApplyPreset(e.target.value as RedactionPresetId)}
+            aria-label="Redaction preset"
+            title="Apply redaction preset (saved locally)"
+            className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs text-[var(--text)]"
+          >
+            {REDACTION_PRESETS.map((p) => (
+              <option key={p.id} value={p.id}>
+                Preset: {p.label}
+              </option>
+            ))}
+          </select>
           {categoryFilter !== 'all' && (
             <button
               type="button"
@@ -731,6 +791,15 @@ export default function App() {
           )}
           <button
             type="button"
+            onClick={() => setShortcutsOpen(true)}
+            aria-label="Keyboard shortcuts"
+            title="Keyboard shortcuts (?)"
+            className="hidden rounded-md p-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)] sm:inline-flex"
+          >
+            <HelpCircle className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
             onClick={() => setPrivacyOpen(true)}
             aria-label="Privacy settings"
             className="rounded-md p-2 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
@@ -750,7 +819,9 @@ export default function App() {
 
       <div id="main-workspace" className="min-h-0 flex-1 overflow-auto">
         {workspaceTab === 'screenshots' ? (
-          <ScreenshotWorkspace onStatus={showToast} />
+          <ErrorBoundary label="Screenshot & OCR workspace">
+            <ScreenshotWorkspace onStatus={showToast} />
+          </ErrorBoundary>
         ) : messages.length === 0 ? (
           <ImportView
             onImport={handleImport}
@@ -758,6 +829,7 @@ export default function App() {
             onClearError={() => setImportError(null)}
           />
         ) : (
+          <ErrorBoundary label="Transcript workspace">
           <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[240px_1fr_300px]">
             {/* Left sidebar: conversation navigation */}
             <aside
@@ -899,21 +971,41 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-xs">
-                      {(['review', 'sanitized', 'edit'] as const).map((mode) => (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => setPreviewMode(mode)}
-                          className={`rounded-md px-3 py-1 font-medium capitalize transition-colors ${
-                            previewMode === mode
-                              ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
-                              : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                          }`}
-                        >
-                          {mode === 'sanitized' ? 'Sanitised' : mode}
-                        </button>
-                      ))}
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!navigator.clipboard) {
+                            showToast('Clipboard unavailable in this browser.');
+                            return;
+                          }
+                          void navigator.clipboard
+                            .writeText(sanitizedActiveText)
+                            .then(() => showToast('Copied redacted text to clipboard.'))
+                            .catch(() => showToast('Failed to copy redacted text.'));
+                        }}
+                        aria-label="Copy redacted text"
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="hidden sm:inline">Copy redacted</span>
+                      </button>
+                      <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-xs">
+                        {(['review', 'sanitized', 'edit'] as const).map((mode) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => setPreviewMode(mode)}
+                            className={`rounded-md px-3 py-1 font-medium capitalize transition-colors ${
+                              previewMode === mode
+                                ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
+                                : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                            }`}
+                          >
+                            {mode === 'sanitized' ? 'Sanitised' : mode}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
@@ -942,6 +1034,7 @@ export default function App() {
               {FindingsPanelContent}
             </aside>
           </div>
+          </ErrorBoundary>
         )}
       </div>
 
@@ -969,13 +1062,15 @@ export default function App() {
         </div>
       )}
 
-      <AIReviewPanel
-        open={aiPanelOpen}
-        messages={messages}
-        findings={findings}
-        onClose={() => setAiPanelOpen(false)}
-        onApplyAIResponse={handleApplyAIResponse}
-      />
+      <ErrorBoundary label="AI Review panel">
+        <AIReviewPanel
+          open={aiPanelOpen}
+          messages={messages}
+          findings={findings}
+          onClose={() => setAiPanelOpen(false)}
+          onApplyAIResponse={handleApplyAIResponse}
+        />
+      </ErrorBoundary>
 
       <ExportModal
         open={exportOpen}
@@ -993,11 +1088,45 @@ export default function App() {
         onClose={() => setPrivacyOpen(false)}
       />
 
+      {shortcutsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="shortcuts-dialog-title"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xl">
+            <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5">
+              <h2 id="shortcuts-dialog-title" className="text-sm font-semibold text-[var(--text)]">
+                Keyboard Shortcuts
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                aria-label="Close keyboard shortcuts"
+                className="rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ul className="space-y-2 px-5 py-4 text-xs text-[var(--text-muted)]">
+              <li className="flex justify-between"><span>Next / previous finding</span><span className="font-mono-doc text-[var(--text)]">J / K or ] / [</span></li>
+              <li className="flex justify-between"><span>Toggle redact / keep</span><span className="font-mono-doc text-[var(--text)]">Space</span></li>
+              <li className="flex justify-between"><span>Accept / reject finding</span><span className="font-mono-doc text-[var(--text)]">A / R</span></li>
+              <li className="flex justify-between"><span>Re-run local scan</span><span className="font-mono-doc text-[var(--text)]">Ctrl/Cmd + Enter</span></li>
+              <li className="flex justify-between"><span>Undo / Redo</span><span className="font-mono-doc text-[var(--text)]">Ctrl+Z / Ctrl+Y</span></li>
+              <li className="flex justify-between"><span>Show this sheet / close modal</span><span className="font-mono-doc text-[var(--text)]">? / Esc</span></li>
+            </ul>
+          </div>
+        </div>
+      )}
+
       <Footer onOpenPrivacy={() => setPrivacyOpen(true)} onNotify={showToast} />
 
       {toast && (
         <div
           role="status"
+          aria-live="polite"
           className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-[var(--text)] px-4 py-2 text-xs font-medium text-[var(--bg)] shadow-lg"
         >
           {toast}
