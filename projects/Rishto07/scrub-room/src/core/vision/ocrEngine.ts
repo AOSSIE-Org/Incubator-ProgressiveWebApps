@@ -15,6 +15,8 @@ export interface MapOcrOptions {
   padding?: number;
   /** Whether to merge overlapping or nearly touching regions on the same line. */
   merge?: boolean;
+  /** Include RFC example domains (@example.com/.org/.net) — defaults to true for form OCR scans. */
+  includeExampleDomains?: boolean;
 }
 
 function maskSnippet(raw: string): string {
@@ -104,7 +106,9 @@ export function mapOcrFindingsToRegions(
   options: MapOcrOptions = {},
 ): RedactionRegion[] {
   if (words.length === 0 || !fullText.trim()) return [];
-  const { findings } = detectInText('ocr', fullText);
+  const { findings } = detectInText('ocr', fullText, {
+    includeExampleDomains: options.includeExampleDomains ?? true,
+  });
   if (findings.length === 0) return [];
 
   const scaleX = options.scaleX && options.scaleX > 0 ? options.scaleX : 1;
@@ -242,6 +246,8 @@ export async function runScreenshotOcr(
   source: string | File | Blob,
   options: {
     language?: string;
+    /** Tesseract page segmentation mode ('3' = auto layout, '6' = single block, '11' = sparse text). */
+    pageSegMode?: string;
     onProgress?: (update: OcrProgressUpdate) => void;
     signal?: AbortSignal;
   } = {},
@@ -274,6 +280,9 @@ export async function runScreenshotOcr(
     if (options.signal?.aborted) {
       throw new Error('OCR cancelled by user.');
     }
+    await worker.setParameters({
+      tessedit_pageseg_mode: (options.pageSegMode ?? '3') as unknown as import('tesseract.js').PSM,
+    });
     const { data } = await worker.recognize(prep.canvas, {}, { blocks: true, text: true });
     const words: OcrWordBox[] = [];
     let lineIndex = 0;

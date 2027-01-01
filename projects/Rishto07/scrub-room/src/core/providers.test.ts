@@ -8,7 +8,7 @@ import {
 import { markMessageAIFindingsStale, mergeHybridFindings } from './hybridEngine';
 import { BrowserNerProvider } from './providers/browserProvider';
 import { CloudByokProvider } from './providers/cloudProvider';
-import { OllamaProvider } from './providers/ollamaProvider';
+import { OllamaProvider, normalizeOllamaEndpoint } from './providers/ollamaProvider';
 import type { ConversationMessage, Finding } from './types';
 
 const SAMPLE_MSGS: ConversationMessage[] = [
@@ -114,6 +114,50 @@ describe('OllamaProvider', () => {
     await expect(
       provider.analyze({ messages: SAMPLE_MSGS, modelId: 'qwen2.5:7b', signal: controller.signal }),
     ).rejects.toMatchObject({ code: 'CANCELLED' });
+  });
+
+  it('normalizes trailing slashes to avoid double-slash API URLs', () => {
+    expect(normalizeOllamaEndpoint('http://127.0.0.1:22434///')).toBe('http://127.0.0.1:22434');
+    expect(normalizeOllamaEndpoint('  http://localhost:11434/  ')).toBe('http://localhost:11434');
+  });
+
+  it('falls back from /api/tags 404 to OpenAI-compatible /v1/models', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 404 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: [{ id: 'phi4-mini' }] }), { status: 200 }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const provider = new OllamaProvider();
+    const avail = await provider.checkAvailability('http://127.0.0.1:22434/');
+    expect(avail.available).toBe(true);
+    expect(avail.apiFlavor).toBe('openai-compat');
+    expect(avail.models).toEqual(['phi4-mini']);
+    expect(avail.triedPaths).toEqual(['/api/tags', '/v1/models']);
+    expect(fetchMock).toHaveBeenNthCalledWith(1, 'http://127.0.0.1:22434/api/tags', expect.anything());
+    expect(fetchMock).toHaveBeenNthCalledWith(2, 'http://127.0.0.1:22434/v1/models', expect.anything());
+  });
+
+  it('classifies 404 on both endpoints and CORS/offline failures clearly', async () => {
+    const notFoundFetch = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 404 }))
+      .mockResolvedValueOnce(new Response('', { status: 404 }));
+    vi.stubGlobal('fetch', notFoundFetch);
+
+    const provider = new OllamaProvider();
+    const nf = await provider.checkAvailability('http://127.0.0.1:22434');
+    expect(nf.available).toBe(false);
+    expect(nf.errorKind).toBe('not_found');
+    expect(nf.detail).toContain('/api/tags');
+    expect(nf.detail).toContain('/v1/models');
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')));
+    const cors = await provider.checkAvailability('http://127.0.0.1:22434');
+    expect(cors.available).toBe(false);
+    expect(cors.errorKind).toBe('cors_or_offline');
+    expect(cors.port).toBe('22434');
+    expect(cors.detail).toContain('22434');
   });
 });
 

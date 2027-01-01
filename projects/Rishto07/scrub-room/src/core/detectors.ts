@@ -10,6 +10,11 @@ import {
 export const MAX_SCAN_CHARS_PER_MESSAGE = 250_000;
 export const MAX_TOTAL_FINDINGS = 5_000;
 
+export interface DetectOptions {
+  /** When true, do not suppress RFC example domains (@example.com / .org / .net). */
+  includeExampleDomains?: boolean;
+}
+
 interface DetectorRule {
   id: string;
   category: FindingCategory;
@@ -19,7 +24,7 @@ interface DetectorRule {
   pattern: () => RegExp;
   /** Return [start, end] of the sensitive span relative to the full regex match, or null to skip. */
   extractSpan?: (match: RegExpExecArray) => [number, number] | null;
-  validate?: (value: string, fullText: string, absStart: number, absEnd: number) => boolean;
+  validate?: (value: string, fullText: string, absStart: number, absEnd: number, options?: DetectOptions) => boolean;
 }
 
 const PRIVATE_EXAMPLE_EMAIL_DOMAINS = new Set(['example.com', 'example.org', 'example.net', 'test.local']);
@@ -59,6 +64,36 @@ function isLikelyPlaceholderValue(val: string): boolean {
     return true;
   }
   return false;
+}
+
+function isValidLuhn(digits: string): boolean {
+  if (!/^\d{13,19}$/.test(digits)) return false;
+  let sum = 0;
+  let shouldDouble = false;
+  for (let i = digits.length - 1; i >= 0; i -= 1) {
+    let digit = Number(digits[i]);
+    if (shouldDouble) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+    shouldDouble = !shouldDouble;
+  }
+  return sum % 10 === 0;
+}
+
+function hasCardLabelContext(fullText: string, start: number): boolean {
+  const before = fullText.slice(Math.max(0, start - 60), start).toLowerCase();
+  return /(?:card\s*number|credit\s*card|debit\s*card|payment\s*(?:card|method)|pan\s*[:=])/.test(before);
+}
+
+function extractCapturedValueSpan(match: RegExpExecArray, groupIndex = 1): [number, number] | null {
+  const rawVal = match[groupIndex];
+  if (!rawVal) return null;
+  const trimmed = rawVal.trim();
+  if (!trimmed) return null;
+  const relStart = match[0].lastIndexOf(trimmed);
+  return relStart >= 0 ? [relStart, relStart + trimmed.length] : null;
 }
 
 export function maskPreview(value: string): string {
@@ -195,9 +230,24 @@ const DETECTOR_RULES: DetectorRule[] = [
     priority: 70,
     reason: 'Email address',
     pattern: () => /\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}\b/g,
-    validate: (val) => {
+    validate: (val, _fullText, _start, _end, options) => {
+      if (options?.includeExampleDomains) return true;
       const domain = val.split('@')[1]?.toLowerCase() ?? '';
       return !PRIVATE_EXAMPLE_EMAIL_DOMAINS.has(domain);
+    },
+  },
+  {
+    id: 'credit-card-number',
+    category: 'identifier',
+    confidence: 'high',
+    priority: 85,
+    reason: 'Credit/debit card number (Luhn or labeled card context)',
+    pattern: () => /\b(?:\d[ -]*?){13,19}\b/g,
+    validate: (val, fullText, start) => {
+      const digits = val.replace(/\D/g, '');
+      if (digits.length < 13 || digits.length > 19) return false;
+      if (isValidLuhn(digits)) return true;
+      return hasCardLabelContext(fullText, start);
     },
   },
   {
@@ -213,8 +263,72 @@ const DETECTOR_RULES: DetectorRule[] = [
     category: 'identifier',
     confidence: 'medium',
     priority: 72,
-    reason: 'US SSN identifier pattern',
-    pattern: () => /\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/g,
+    reason: 'US SSN / National ID pattern (incl. 000-XX-XXXX test format)',
+    pattern: () => /\b(?!666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/g,
+  },
+  {
+    id: 'form-full-name',
+    category: 'person',
+    confidence: 'high',
+    priority: 71,
+    reason: 'Person name / signature field value',
+    pattern: () => /\b(?:FULL\s+NAME|CARDHOLDER\s+NAME|EMERGENCY\s+CONTACT(?:\s+NAME)?|PRINTED\s+SIGNATURE|SIGNATURE)\s*:\s*(?:\r?\n[ \t]*)?([A-Za-z][A-Za-z .,'-]{1,60}?)(?=\s*(?:\(|\r?\n|$))/gi,
+    extractSpan: (m) => extractCapturedValueSpan(m, 1),
+    validate: (val) => !isLikelyPlaceholderValue(val) && val.trim().length >= 2,
+  },
+  {
+    id: 'form-medical-note',
+    category: 'contextual_secret',
+    confidence: 'high',
+    priority: 71,
+    reason: 'Medical condition / health note field value',
+    pattern: () => /\b(?:MEDICAL\s+CONDITION(?:\s+NOTE)?|DIAGNOSIS|ALLERGIES|ALLERGY|HEALTH\s+NOTE)\s*:\s*(?:\r?\n[ \t]*)?([^\r\n]{2,120})/gi,
+    extractSpan: (m) => extractCapturedValueSpan(m, 1),
+    validate: (val) => !isLikelyPlaceholderValue(val),
+  },
+  {
+    id: 'form-dob-date',
+    category: 'identifier',
+    confidence: 'high',
+    priority: 71,
+    reason: 'Date of birth / date signed field value',
+    pattern: () => /\b(?:DATE\s+OF\s+BIRTH|DOB|BIRTH\s*DATE|DATE\s+SIGNED|Date)(?:\s*\([^)]*\))?\s*:\s*(?:\r?\n[ \t]*)?(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s*\d{4})/gi,
+    extractSpan: (m) => extractCapturedValueSpan(m, 1),
+  },
+  {
+    id: 'form-expiry-date',
+    category: 'identifier',
+    confidence: 'high',
+    priority: 71,
+    reason: 'Card expiry date field value',
+    pattern: () => /\b(?:EXPIRY(?:\s+DATE)?|EXP(?:IRATION)?|VALID\s+THRU)(?:\s*\([^)]*\))?\s*:\s*(?:\r?\n[ \t]*)?((?:0[1-9]|1[0-2])\/\d{2,4})\b/gi,
+    extractSpan: (m) => extractCapturedValueSpan(m, 1),
+  },
+  {
+    id: 'form-cvv',
+    category: 'identifier',
+    confidence: 'high',
+    priority: 71,
+    reason: 'Card security code (CVV/CVC) field value',
+    pattern: () => /\b(?:SECURITY\s+CODE(?:\s*\(CVV\))?|CVV2?|CVC2?)\s*:\s*(?:\r?\n[ \t]*)?(\d{3,4})\b/gi,
+    extractSpan: (m) => extractCapturedValueSpan(m, 1),
+  },
+  {
+    id: 'form-zip-postal',
+    category: 'location',
+    confidence: 'medium',
+    priority: 69,
+    reason: 'ZIP / postal code field value',
+    pattern: () => /\b(?:BILLING\s+)?(?:ZIP(?:\/POSTAL)?|POSTAL)(?:\s+CODE)?\s*:\s*(?:\r?\n[ \t]*)?([A-Za-z0-9][A-Za-z0-9 -]{2,10})\b/gi,
+    extractSpan: (m) => extractCapturedValueSpan(m, 1),
+  },
+  {
+    id: 'form-street-address',
+    category: 'location',
+    confidence: 'high',
+    priority: 70,
+    reason: 'Street / residential address',
+    pattern: () => /\b\d{1,6}\s+[A-Za-z0-9 .'-]{2,50}\s(?:Street|St\.?|Avenue|Ave\.?|Terrace|Ter\.?|Road|Rd\.?|Boulevard|Blvd\.?|Drive|Dr\.?|Lane|Ln\.?|Way|Court|Ct\.?)(?:,\s*(?:Apt|Suite|Ste|Unit|#)\.?\s*[A-Za-z0-9-]+)?(?:,\s*[A-Za-z .'-]+,\s*[A-Z]{2}\s+\d{5}(?:-\d{4})?)?/gi,
   },
   {
     id: 'indian-aadhaar-formatted',
@@ -239,7 +353,7 @@ const DETECTOR_RULES: DetectorRule[] = [
     confidence: 'medium',
     priority: 64,
     reason: 'International phone number format',
-    pattern: () => /(?<!\w)\+\d{1,3}[\s.-]?(?:\(\d{1,4}\)[\s.-]?)?\d{2,5}[\s.-]?\d{3,5}[\s.-]?\d{2,5}(?!\d)/g,
+    pattern: () => /(?<!\w)\+\d{1,3}[\s.-]?(?:\(\d{1,4}\)[\s.-]?)?\d{2,5}[\s.-]?\d{3,5}(?:[\s.-]?\d{2,5})?(?!\d)/g,
     validate: (val) => {
       const digits = val.replace(/\D/g, '');
       return digits.length >= 10 && digits.length <= 15;
@@ -324,7 +438,11 @@ function resolveOverlaps(candidates: RawCandidate[]): RawCandidate[] {
   return accepted.sort((a, b) => a.start - b.start);
 }
 
-export function detectInText(messageId: string, rawText: string): { findings: Finding[]; truncated: boolean } {
+export function detectInText(
+  messageId: string,
+  rawText: string,
+  options?: DetectOptions,
+): { findings: Finding[]; truncated: boolean } {
   const truncated = rawText.length > MAX_SCAN_CHARS_PER_MESSAGE;
   const text = truncated ? rawText.slice(0, MAX_SCAN_CHARS_PER_MESSAGE) : rawText;
   const candidates: RawCandidate[] = [];
@@ -346,7 +464,7 @@ export function detectInText(messageId: string, rawText: string): { findings: Fi
       const absEnd = match.index + span[1];
       if (absEnd <= absStart) continue;
       const value = text.slice(absStart, absEnd);
-      if (rule.validate && !rule.validate(value, text, absStart, absEnd)) {
+      if (rule.validate && !rule.validate(value, text, absStart, absEnd, options)) {
         continue;
       }
       const dedupeKey = `${absStart}:${absEnd}:${rule.category}`;
@@ -385,7 +503,7 @@ export function detectInText(messageId: string, rawText: string): { findings: Fi
   return { findings, truncated };
 }
 
-export function detectInMessages(messages: ConversationMessage[]): DetectionResult {
+export function detectInMessages(messages: ConversationMessage[], options?: DetectOptions): DetectionResult {
   const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const findings: Finding[] = [];
   let scannedChars = 0;
@@ -394,7 +512,7 @@ export function detectInMessages(messages: ConversationMessage[]): DetectionResu
 
   for (const msg of messages) {
     scannedChars += msg.content.length;
-    const res = detectInText(msg.id, msg.content);
+    const res = detectInText(msg.id, msg.content, options);
     if (res.truncated) truncated = true;
     for (const f of res.findings) {
       findings.push(f);

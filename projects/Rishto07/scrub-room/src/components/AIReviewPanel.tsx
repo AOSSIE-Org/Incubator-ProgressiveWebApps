@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Cloud,
+  Copy,
   Cpu,
   HardDrive,
   RefreshCw,
@@ -25,7 +26,12 @@ import {
   isLikelyMobileDevice,
 } from '../core/providers/browserProvider';
 import { CLOUD_VENDORS, CloudByokProvider, type CloudVendor } from '../core/providers/cloudProvider';
-import { DEFAULT_OLLAMA_ENDPOINT, OllamaProvider } from '../core/providers/ollamaProvider';
+import {
+  DEFAULT_OLLAMA_ENDPOINT,
+  DEFAULT_XOLLAMA_ENDPOINT,
+  OllamaProvider,
+  type OllamaErrorKind,
+} from '../core/providers/ollamaProvider';
 import { sanitizeMessages } from '../core/pseudonymizer';
 import type { ConversationMessage, Finding } from '../core/types';
 
@@ -58,11 +64,21 @@ export function AIReviewPanel({
   const browserProviderRef = useRef<BrowserNerProvider | null>(null);
   const browserLlmRef = useRef<BrowserLlmProvider | null>(null);
 
-  // Ollama state
-  const [ollamaEndpoint, setOllamaEndpoint] = useState(DEFAULT_OLLAMA_ENDPOINT);
+  // Ollama state (endpoint choice persisted locally — zero user text stored)
+  const [ollamaEndpoint, setOllamaEndpoint] = useState<string>(() => {
+    try {
+      return localStorage.getItem('scrubroom:ollama-endpoint') || DEFAULT_OLLAMA_ENDPOINT;
+    } catch {
+      return DEFAULT_OLLAMA_ENDPOINT;
+    }
+  });
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
   const [ollamaModelId, setOllamaModelId] = useState('');
   const [ollamaStatus, setOllamaStatus] = useState<string | null>(null);
+  const [ollamaErrorKind, setOllamaErrorKind] = useState<OllamaErrorKind | null>(null);
+  const isHttpsOrigin = typeof window !== 'undefined' && window.location.protocol === 'https:';
+  const ollamaOriginsPowerShell = '$env:OLLAMA_ORIGINS="https://rishto07.github.io,http://localhost:5173,http://127.0.0.1:5173"';
+  const ollamaOriginsUnix = 'export OLLAMA_ORIGINS="https://rishto07.github.io,http://localhost:5173,http://127.0.0.1:5173"';
 
   // Cloud BYOK state (API key held strictly in memory, cleared on close/unmount option)
   const [cloudVendor, setCloudVendor] = useState<CloudVendor>('openai');
@@ -116,12 +132,23 @@ export function AIReviewPanel({
     setStatusMsg('Scan cancelled.');
   };
 
+  const setPersistedOllamaEndpoint = (url: string) => {
+    setOllamaEndpoint(url);
+    try {
+      localStorage.setItem('scrubroom:ollama-endpoint', url);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   const handleCheckOllama = async () => {
     setErrorMsg(null);
-    setOllamaStatus('Checking local Ollama…');
+    setOllamaErrorKind(null);
+    setOllamaStatus('Checking local Ollama / xOllama…');
     const provider = new OllamaProvider();
     const res = await provider.checkAvailability(ollamaEndpoint);
     setOllamaStatus(res.detail);
+    setOllamaErrorKind(res.errorKind ?? null);
     if (res.models && res.models.length > 0) {
       setOllamaModels(res.models);
       if (!ollamaModelId || !res.models.includes(ollamaModelId)) {
@@ -388,22 +415,30 @@ export function AIReviewPanel({
                     id="ollama-endpoint"
                     type="url"
                     value={ollamaEndpoint}
-                    onChange={(e) => setOllamaEndpoint(e.target.value)}
+                    onChange={(e) => setPersistedOllamaEndpoint(e.target.value)}
                     className="font-mono-doc w-full rounded-md border border-[var(--border-strong)] bg-[var(--bg)] px-2.5 py-1.5 text-xs"
                   />
                   <div className="mt-1.5 flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
                     <span>Presets:</span>
                     <button
                       type="button"
-                      onClick={() => setOllamaEndpoint('http://127.0.0.1:11434')}
-                      className="rounded border border-[var(--border)] px-1.5 py-0.5 hover:bg-[var(--surface-muted)]"
+                      onClick={() => setPersistedOllamaEndpoint(DEFAULT_OLLAMA_ENDPOINT)}
+                      className={`rounded border px-1.5 py-0.5 hover:bg-[var(--surface-muted)] ${
+                        ollamaEndpoint.includes('11434')
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]/30 font-medium text-[var(--text)]'
+                          : 'border-[var(--border)]'
+                      }`}
                     >
                       Ollama (:11434)
                     </button>
                     <button
                       type="button"
-                      onClick={() => setOllamaEndpoint('http://127.0.0.1:22434')}
-                      className="rounded border border-[var(--border)] px-1.5 py-0.5 hover:bg-[var(--surface-muted)]"
+                      onClick={() => setPersistedOllamaEndpoint(DEFAULT_XOLLAMA_ENDPOINT)}
+                      className={`rounded border px-1.5 py-0.5 hover:bg-[var(--surface-muted)] ${
+                        ollamaEndpoint.includes('22434')
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]/30 font-medium text-[var(--text)]'
+                          : 'border-[var(--border)]'
+                      }`}
                     >
                       xOllama (:22434)
                     </button>
@@ -418,7 +453,47 @@ export function AIReviewPanel({
                   Test connection
                 </button>
               </div>
+              {isHttpsOrigin && (
+                <p className="rounded border border-[var(--accent)]/30 bg-[var(--accent-soft)]/20 px-2.5 py-1.5 text-[11px] text-[var(--accent-text)]">
+                  <strong>HTTPS note:</strong> Calling <code>http://127.0.0.1</code> from <code>https://</code> may be blocked by browser Private Network Access / mixed-content rules. If blocked, allow this origin in <code>OLLAMA_ORIGINS</code> or run ScrubRoom locally on <code>http://localhost:5173</code>.
+                </p>
+              )}
               {ollamaStatus && <p className="text-[var(--text-muted)]">{ollamaStatus}</p>}
+              {(ollamaErrorKind === 'cors_or_offline' || ollamaErrorKind === 'timeout') && (
+                <div className="space-y-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-muted)]/60 p-2.5 text-[10px]">
+                  <p className="font-medium text-[var(--text)]">Enable browser access (then restart Ollama/xOllama):</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <code className="font-mono-doc truncate text-[var(--text-muted)]" title={ollamaOriginsPowerShell}>
+                      PS: {ollamaOriginsPowerShell}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(ollamaOriginsPowerShell);
+                        setStatusMsg('Copied PowerShell OLLAMA_ORIGINS command.');
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] hover:bg-[var(--surface-muted)]"
+                    >
+                      <Copy className="h-3 w-3" aria-hidden="true" /> Copy PS
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <code className="font-mono-doc truncate text-[var(--text-muted)]" title={ollamaOriginsUnix}>
+                      sh: {ollamaOriginsUnix}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(ollamaOriginsUnix);
+                        setStatusMsg('Copied macOS/Linux OLLAMA_ORIGINS command.');
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] hover:bg-[var(--surface-muted)]"
+                    >
+                      <Copy className="h-3 w-3" aria-hidden="true" /> Copy sh
+                    </button>
+                  </div>
+                </div>
+              )}
               {ollamaModels.length > 0 ? (
                 <div>
                   <label htmlFor="ollama-model" className="mb-1 block font-medium text-[var(--text)]">

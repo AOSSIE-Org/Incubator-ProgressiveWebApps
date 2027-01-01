@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { detectInText } from '../detectors';
 import { BrowserLlmProvider } from '../providers/browserLlmProvider';
 import { BrowserNerProvider } from '../providers/browserProvider';
 import {
@@ -161,6 +162,89 @@ describe('OCR finding-to-bounding-box mapping', () => {
     expect(categories.has('api_key')).toBe(true);
     expect(categories.has('email')).toBe(true);
     expect(categories.has('file_path')).toBe(true);
+  });
+});
+
+describe('structured account verification form PII regression', () => {
+  const formText = [
+    'Form Ref: ACS-2026-048B | Date: October 14, 2026',
+    'FULL NAME:',
+    'Johnathan Doe',
+    'DATE OF BIRTH (DD/MM/YYYY):',
+    '14/08/1988',
+    'PHONE NUMBER:',
+    '+1 (555) 019-2834',
+    'EMAIL ADDRESS:',
+    'john.doe.demo@example.com',
+    'RESIDENTIAL ADDRESS:',
+    '742 Evergreen Terrace, Apt 4B, Springfield, NY 10001',
+    'NATIONAL ID / SSN:',
+    '000-12-3456',
+    'CREDIT CARD NUMBER:',
+    '4000 1234 5678 9010',
+    'EXPIRY DATE (MM/YY):',
+    '09/29',
+    'SECURITY CODE (CVV):',
+    '999',
+    'CARDHOLDER NAME:',
+    'Johnathan Doe',
+    'BILLING ZIP/POSTAL CODE:',
+    '10001',
+    'MEDICAL CONDITION NOTE:',
+    'Mild Seasonal Allergy',
+    'EMERGENCY CONTACT NAME:',
+    'Jane Doe (+1 (555) 019-2835)',
+    'Printed Signature: Johnathan Doe',
+    'Date Signed: 14/10/2026',
+  ].join('\n');
+
+  it('catches every single personal, financial, medical, and date field on the form', () => {
+    const { findings } = detectInText('form-test', formText, { includeExampleDomains: true });
+    const values = findings.map((f) => f.value);
+
+    const expectedValues = [
+      'October 14, 2026',
+      'Johnathan Doe',
+      '14/08/1988',
+      '+1 (555) 019-2834',
+      'john.doe.demo@example.com',
+      '742 Evergreen Terrace, Apt 4B, Springfield, NY 10001',
+      '000-12-3456',
+      '4000 1234 5678 9010',
+      '09/29',
+      '999',
+      '10001',
+      'Mild Seasonal Allergy',
+      'Jane Doe',
+      '+1 (555) 019-2835',
+      '14/10/2026',
+    ];
+
+    for (const expected of expectedValues) {
+      expect(values, `Expected to detect "${expected}"`).toContain(expected);
+    }
+
+    // Ensure labels themselves are never swallowed into value spans.
+    for (const val of values) {
+      expect(val).not.toMatch(/FULL NAME:|CREDIT CARD NUMBER:|DATE OF BIRTH|MEDICAL CONDITION NOTE:/i);
+    }
+  });
+
+  it('maps multi-line label -> value pair ONLY onto the value bounding box', () => {
+    const words: OcrWordBox[] = [
+      { text: 'FULL', confidence: 98, lineIndex: 0, bbox: { x: 10, y: 10, width: 40, height: 14 } },
+      { text: 'NAME:', confidence: 98, lineIndex: 0, bbox: { x: 54, y: 10, width: 50, height: 14 } },
+      { text: 'Johnathan', confidence: 96, lineIndex: 1, bbox: { x: 10, y: 34, width: 80, height: 18 } },
+      { text: 'Doe', confidence: 96, lineIndex: 1, bbox: { x: 96, y: 34, width: 32, height: 18 } },
+    ];
+    const fullText = 'FULL NAME:\nJohnathan Doe';
+    const regions = mapOcrFindingsToRegions(words, fullText, { padding: 4 });
+    expect(regions).toHaveLength(1);
+    expect(regions[0]!.category).toBe('person');
+    // Value box starts around y = 34 - 4 = 30, well below the label line (y = 10..24).
+    expect(regions[0]!.rect.y).toBe(30);
+    expect(regions[0]!.rect.x).toBe(6);
+    expect(regions[0]!.rect.width).toBe(126);
   });
 });
 
