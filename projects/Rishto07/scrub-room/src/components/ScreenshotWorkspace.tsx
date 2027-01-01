@@ -318,13 +318,16 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
           <div
             role="status"
             aria-live="polite"
-            className="mb-2 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/25 px-3 py-1.5 text-[11px] text-[var(--accent-text)]"
+            className="mb-2 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--pending)]/35 bg-[var(--pending-soft)] px-3 py-1 text-[11px] text-[var(--pending-text)]"
           >
-            <strong>Leak Self-Check:</strong>{' '}
-            {activeItem.regions.some((r) => r.status === 'pending') &&
-              `${activeItem.regions.filter((r) => r.status === 'pending').length} suggested region(s) are still unreviewed (pending). `}
-            {activeItem.ocrResult && activeItem.ocrResult.confidence < 65 &&
-              `OCR confidence is low (${activeItem.ocrResult.confidence}%) — inspect closely and draw manual masks where needed.`}
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--pending)]" aria-hidden="true" />
+            <strong>Leak Self-Check:</strong>
+            <span>
+              {activeItem.regions.some((r) => r.status === 'pending') &&
+                `${activeItem.regions.filter((r) => r.status === 'pending').length} suggested region(s) are still unreviewed (pending). `}
+              {activeItem.ocrResult && activeItem.ocrResult.confidence < 65 &&
+                `OCR confidence is low (${activeItem.ocrResult.confidence}%) — inspect closely and draw manual masks where needed.`}
+            </span>
           </div>
         )}
 
@@ -557,13 +560,16 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
           <div
             role="status"
             aria-live="polite"
-            className="mb-2 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)]/25 px-3 py-1.5 text-[11px] text-[var(--accent-text)]"
+            className="mb-2 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--pending)]/35 bg-[var(--pending-soft)] px-3 py-1 text-[11px] text-[var(--pending-text)]"
           >
-            <strong>Leak Self-Check:</strong>{' '}
-            {activeItem.regions.some((r) => r.status === 'pending') &&
-              `${activeItem.regions.filter((r) => r.status === 'pending').length} suggested region(s) are still unreviewed (pending). `}
-            {activeItem.ocrResult && activeItem.ocrResult.confidence < 65 &&
-              `OCR confidence is low (${activeItem.ocrResult.confidence}%) — inspect closely and draw manual masks where needed.`}
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--pending)]" aria-hidden="true" />
+            <strong>Leak Self-Check:</strong>
+            <span>
+              {activeItem.regions.some((r) => r.status === 'pending') &&
+                `${activeItem.regions.filter((r) => r.status === 'pending').length} suggested region(s) are still unreviewed (pending). `}
+              {activeItem.ocrResult && activeItem.ocrResult.confidence < 65 &&
+                `OCR confidence is low (${activeItem.ocrResult.confidence}%) — inspect closely and draw manual masks where needed.`}
+            </span>
           </div>
         )}
 
@@ -574,7 +580,7 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
         )}
 
         {activeItem && (
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3">
+          <div className="canvas-checkerboard flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-lg border border-[var(--border)] p-4">
             <div
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
@@ -599,11 +605,13 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
                 const cls =
                   r.status === 'accepted'
                     ? previewSanitized
-                      ? 'bg-[#111111] border-transparent'
-                      : 'bg-[#111111]/75 border-[var(--accent)]'
+                      ? 'bg-[#090a0f] border-transparent'
+                      : 'bg-[#090a0f]/80 border-[var(--ok)]'
                     : r.status === 'rejected'
                       ? 'bg-transparent border-[var(--border-strong)] border-dashed'
-                      : 'bg-[var(--mark-pending)]/45 border-[var(--accent)]';
+                      : r.source === 'ai'
+                        ? 'bg-[var(--ai-soft)]/60 border-[var(--ai)]'
+                        : 'bg-[var(--pending-soft)]/60 border-[var(--pending)]';
                 const isSelected = selectedRegionId === r.id;
                 return (
                   <div
@@ -678,8 +686,13 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
                       <span className="flex items-center gap-1.5 font-medium text-[var(--text)]">
                         {r.label}
                         {r.source === 'ai' && (
-                          <span className="rounded bg-[var(--mark-pending)] px-1 py-0.5 text-[9px] font-semibold uppercase text-[var(--mark-pending-text)]">
+                          <span className="rounded-full border border-[var(--ai)]/35 bg-[var(--ai-soft)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--ai-text)]">
                             AI · {r.status}
+                          </span>
+                        )}
+                        {r.source === 'ocr' && r.status === 'pending' && (
+                          <span className="rounded-full border border-[var(--pending)]/35 bg-[var(--pending-soft)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--pending-text)]">
+                            OCR
                           </span>
                         )}
                       </span>

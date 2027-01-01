@@ -1,7 +1,7 @@
 /* ScrubRoom Service Worker — App Shell Only
  * NEVER caches imported user documents, transcripts, or exported ZIPs.
  */
-const CACHE_NAME = 'scrubroom-shell-v6';
+const CACHE_NAME = 'scrubroom-shell-v7';
 const APP_SHELL_URLS = [
   './',
   './index.html',

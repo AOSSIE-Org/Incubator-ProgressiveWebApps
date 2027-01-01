@@ -38,7 +38,7 @@ export function Footer({ onOpenPrivacy, onNotify }: FooterProps) {
 
   return (
     <>
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-[11px] text-[var(--text-muted)]">
+      <footer className="flex h-9 shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface)] px-4 text-[11px] text-[var(--text-muted)]">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
             <img
@@ -99,12 +99,12 @@ export function Footer({ onOpenPrivacy, onNotify }: FooterProps) {
 
       {termsOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="terms-dialog-title"
         >
-          <div className="w-full max-w-md rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xl">
+          <div className="glass-panel w-full max-w-md rounded-xl border border-[var(--border-strong)] shadow-2xl">
             <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5">
               <h2 id="terms-dialog-title" className="text-sm font-semibold text-[var(--text)]">
                 Terms of Use

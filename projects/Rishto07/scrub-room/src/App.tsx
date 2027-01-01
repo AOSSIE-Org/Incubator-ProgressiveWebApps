@@ -549,11 +549,11 @@ export default function App() {
             </button>
           </div>
         </div>
-        <div className="mt-2.5 flex items-center gap-2 text-[11px]">
-          <span className="rounded bg-[var(--mark-pending)] px-1.5 py-0.5 font-medium text-[var(--mark-pending-text)]">
+        <div className="mt-2.5 flex items-center gap-2 text-[11px] tabular-nums">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--pending)]/35 bg-[var(--pending-soft)] px-2 py-0.5 font-medium text-[var(--pending-text)]">
             {pendingCount} pending
           </span>
-          <span className="rounded bg-[var(--surface-muted)] px-1.5 py-0.5 font-medium text-[var(--text)]">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--ok)]/35 bg-[var(--ok-soft)] px-2 py-0.5 font-medium text-[var(--ok)]">
             {acceptedCount} redacted
           </span>
           {isScanning && <span className="text-[var(--accent)]">Scanning…</span>}
@@ -704,7 +704,7 @@ export default function App() {
         Skip to workspace
       </a>
 
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4">
+      <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4">
         <div className="flex items-center gap-2.5">
           <img src="./icon.svg" alt="" className="h-7 w-7 rounded-md" />
           <span className="hidden text-sm font-semibold tracking-tight sm:inline">ScrubRoom</span>
@@ -732,7 +732,7 @@ export default function App() {
               Screenshots
             </button>
           </div>
-          <span className="hidden rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)] md:inline">
+          <span className="hidden shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)] xl:inline">
             {isOffline ? 'Offline' : persistEnabled ? 'Local IndexedDB' : 'Memory-only'}
           </span>
         </div>
@@ -773,7 +773,7 @@ export default function App() {
                 type="button"
                 onClick={() => setAiPanelOpen(true)}
                 aria-label="Open contextual AI review"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] px-2.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-[var(--border-strong)] px-2.5 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
               >
                 <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                 <span className="hidden sm:inline">AI Review</span>
@@ -1090,12 +1090,12 @@ export default function App() {
 
       {shortcutsOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="shortcuts-dialog-title"
         >
-          <div className="w-full max-w-sm rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xl">
+          <div className="glass-panel w-full max-w-sm rounded-xl border border-[var(--border-strong)] shadow-2xl">
             <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5">
               <h2 id="shortcuts-dialog-title" className="text-sm font-semibold text-[var(--text)]">
                 Keyboard Shortcuts

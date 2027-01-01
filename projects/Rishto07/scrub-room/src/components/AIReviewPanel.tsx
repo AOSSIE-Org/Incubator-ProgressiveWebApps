@@ -265,12 +265,12 @@ export function AIReviewPanel({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ai-review-title"
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xl">
+      <div className="glass-panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--border-strong)] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5">
           <div>
             <h2 id="ai-review-title" className="flex items-center gap-2 text-base font-semibold text-[var(--text)]">
@@ -462,7 +462,7 @@ export function AIReviewPanel({
                 </button>
               </div>
               {isHttpsOrigin && (
-                <p className="rounded border border-[var(--accent)]/30 bg-[var(--accent-soft)]/20 px-2.5 py-1.5 text-[11px] text-[var(--accent-text)]">
+                <p className="rounded-md border border-[var(--ai)]/30 bg-[var(--ai-soft)]/50 px-2.5 py-1.5 text-[11px] text-[var(--ai-text)]">
                   <strong>HTTPS note:</strong> Calling <code>http://127.0.0.1</code> from <code>https://</code> may be blocked by browser Private Network Access / mixed-content rules. If blocked, allow this origin in <code>OLLAMA_ORIGINS</code> or run ScrubRoom locally on <code>http://localhost:5173</code>.
                 </p>
               )}

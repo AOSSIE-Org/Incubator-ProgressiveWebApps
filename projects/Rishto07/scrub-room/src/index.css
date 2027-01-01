@@ -2,54 +2,75 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ScrubRoom — Stitch Design System Tokens (Zero external font requests to preserve local-first privacy) */
 :root {
-  --bg: #fafaf8;
+  --bg: #f6f7fb;
+  --bg-recessed: #eceef5;
   --surface: #ffffff;
-  --surface-muted: #f2f2ee;
-  --border: #e4e4de;
-  --border-strong: #cfcfc6;
-  --text: #18181b;
-  --text-muted: #52525b;
-  --text-subtle: #71717a;
-  --accent: #b45309;
-  --accent-hover: #92400e;
-  --accent-soft: #fef3c7;
-  --accent-text: #78350f;
+  --surface-muted: #f2f3f8;
+  --surface-elevated: #f8f9fc;
+  --border: #dfe2ec;
+  --border-strong: #c6cbdc;
+  --text: #161822;
+  --text-muted: #4b5063;
+  --text-subtle: #6b7085;
+  --accent: #4450b7;
+  --accent-hover: #3843a3;
+  --accent-soft: #e6e8fc;
+  --accent-text: #2a3380;
   --danger: #b91c1c;
   --danger-soft: #fee2e2;
-  --ok: #15803d;
-  --ok-soft: #dcfce7;
+  --ok: #047857;
+  --ok-soft: #d1fae5;
+  --pending: #b45309;
+  --pending-soft: #fef3c7;
+  --pending-text: #78350f;
+  --ai: #4f46e5;
+  --ai-soft: #e0e7ff;
+  --ai-text: #312e81;
   --mark-pending: #fde68a;
   --mark-pending-text: #451a03;
-  --mark-accepted: #18181b;
-  --mark-accepted-text: #fafaf8;
-  --mark-rejected: #e4e4e7;
-  --mark-rejected-text: #52525b;
+  --mark-accepted: #11131a;
+  --mark-accepted-text: #f4f5f8;
+  --mark-rejected: #e4e6ef;
+  --mark-rejected-text: #565c72;
+  --checker-a: #e9ecf3;
+  --checker-b: #f4f6fa;
 }
 
 .dark {
-  --bg: #121211;
-  --surface: #1a1a18;
-  --surface-muted: #222220;
-  --border: #2e2e2a;
-  --border-strong: #3f3f3a;
-  --text: #f4f4f1;
-  --text-muted: #a1a1aa;
-  --text-subtle: #7f7f87;
-  --accent: #f59e0b;
-  --accent-hover: #fbbf24;
-  --accent-soft: #451a03;
-  --accent-text: #fde68a;
+  --bg: #121319;
+  --bg-recessed: #0d0e14;
+  --surface: #181a22;
+  --surface-muted: #1f222d;
+  --surface-elevated: #252836;
+  --border: #2a2e3d;
+  --border-strong: #3b4054;
+  --text: #eceef5;
+  --text-muted: #a6abbf;
+  --text-subtle: #7c8299;
+  --accent: #5e6ad2;
+  --accent-hover: #707ce0;
+  --accent-soft: #20254a;
+  --accent-text: #c7ceff;
   --danger: #f87171;
-  --danger-soft: #450a0a;
-  --ok: #4ade80;
-  --ok-soft: #052e16;
-  --mark-pending: #78350f;
-  --mark-pending-text: #fef3c7;
-  --mark-accepted: #f4f4f1;
-  --mark-accepted-text: #121211;
-  --mark-rejected: #2e2e2a;
-  --mark-rejected-text: #a1a1aa;
+  --danger-soft: #3a1418;
+  --ok: #10b981;
+  --ok-soft: #0d231b;
+  --pending: #f59e0b;
+  --pending-soft: #2a1f0a;
+  --pending-text: #fde68a;
+  --ai: #818cf8;
+  --ai-soft: #1e1b4b;
+  --ai-text: #c7d2fe;
+  --mark-pending: #3d2c0a;
+  --mark-pending-text: #fde68a;
+  --mark-accepted: #090a0f;
+  --mark-accepted-text: #eceef5;
+  --mark-rejected: #1e222b;
+  --mark-rejected-text: #94a3b8;
+  --checker-a: #151720;
+  --checker-b: #101118;
 }
 
 * {
@@ -71,6 +92,28 @@ code,
 pre,
 .font-mono-doc {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-checkerboard {
+  background-color: var(--checker-b);
+  background-image:
+    linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+
+.glass-panel {
+  background-color: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 :focus-visible {

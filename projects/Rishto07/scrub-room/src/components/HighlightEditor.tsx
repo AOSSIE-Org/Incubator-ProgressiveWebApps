@@ -123,10 +123,10 @@ export function HighlightEditor({
         </span>
         <span className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[var(--mark-pending)]" /> Pending
+            <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[var(--pending)]" /> Pending
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[var(--mark-accepted)]" /> Redacted
+            <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[var(--ok)]" /> Redacted
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[var(--mark-rejected)]" /> Kept
