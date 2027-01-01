@@ -1,0 +1,1 @@
+Removed the duplicate model ID field. Use Test & list models, then choose a model from the single dropdown. The selection persists for the session. All 38 unit tests, 19 browser tests and a live Ollama generation check passed.

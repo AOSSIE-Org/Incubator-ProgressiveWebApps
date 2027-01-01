@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Vite and production build output
+dist/
+*.local
+
+# Test and browser automation artifacts
+coverage/
+playwright-report/
+test-results/
+playwright/.cache/
+
+# Local evaluation inputs and output
+*.pdf
+*.log
+.env
+.env.*
+!.env.example
+
+# Editor and operating system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+.svelte-kit/
+build/
+evaluation.local/

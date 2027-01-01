@@ -1,0 +1,52 @@
+{
+  "settings": {
+    "provider": "Ollama",
+    "model": "qwen3.5:4b",
+    "endpoint": "http://localhost:11434",
+    "thinking": "off",
+    "seconds": 180
+  },
+  "fixture": "theme",
+  "hardware": [
+    "darwin",
+    "arm64",
+    "16 GiB"
+  ],
+  "retrievedTop3": true,
+  "retries": 0,
+  "humanCorrectness": "Pending review",
+  "text": "{\n  \"items\": [\n    {\n      \"path\": \"src/state/theme.ts\",\n      \"startLine\": 1,\n      \"endLine\": 1,\n      \"fact\": \"The theme state function returns 'dark' as the default value if no localStorage preference exists.\",\n      \"interpretation\": \"This establishes a hardcoded dark mode baseline for the application's initial rendering.\"\n    },\n    {\n      \"path\": \"src/ui/list.ts\",\n      \"startLine\": 4,\n      \"endLine\": 4,\n      \"fact\": \"The render function assigns the result of theme() to root.dataset.theme.\",\n      \"interpretation\": \"This explicitly applies the dark theme state to the DOM element during initialization.\"\n    },\n    {\n      \"path\": \"src/main.ts\",\n      \"startLine\": 6,\n      \"endLine\": 7,\n      \"fact\": \"The start function calls render with data from search and notes states.\",\n      \"interpretation\": \"This sequence ensures the dark theme is applied before or alongside content rendering.\"\n    }\n  ]\n}",
+  "input": 752,
+  "output": 243,
+  "loadMs": 2526.983333,
+  "items": [
+    {
+      "path": "src/state/theme.ts",
+      "startLine": 1,
+      "endLine": 1,
+      "fact": "The theme state function returns 'dark' as the default value if no localStorage preference exists.",
+      "interpretation": "This establishes a hardcoded dark mode baseline for the application's initial rendering."
+    },
+    {
+      "path": "src/ui/list.ts",
+      "startLine": 4,
+      "endLine": 4,
+      "fact": "The render function assigns the result of theme() to root.dataset.theme.",
+      "interpretation": "This explicitly applies the dark theme state to the DOM element during initialization."
+    },
+    {
+      "path": "src/main.ts",
+      "startLine": 6,
+      "endLine": 7,
+      "fact": "The start function calls render with data from search and notes states.",
+      "interpretation": "This sequence ensures the dark theme is applied before or alongside content rendering."
+    }
+  ],
+  "rejected": 0,
+  "invented": 0,
+  "repairs": 0,
+  "structured": true,
+  "completed": true,
+  "expectedCited": true,
+  "latencyMs": 10019
+}

@@ -1,0 +1,1 @@
+Updated README.md to follow the AOSSIE template. Added a contact page and a 75-second recording plan. Outstanding items include the real video and deployment URLs, contributor agreement decision and release reviews.
