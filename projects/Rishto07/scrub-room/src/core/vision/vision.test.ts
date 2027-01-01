@@ -12,6 +12,8 @@ import {
 import {
   computeUpscaleFactor,
   mapOcrFindingsToRegions,
+  mapSpansToOcrRegions,
+  mergeNewAiRegions,
   mergeSameLineRegions,
   shouldInvertForDarkMode,
 } from './ocrEngine';
@@ -260,6 +262,51 @@ describe('structured account verification form PII regression', () => {
     expect(regions[0]!.rect.y).toBe(30);
     expect(regions[0]!.rect.x).toBe(6);
     expect(regions[0]!.rect.width).toBe(126);
+  });
+  it('maps AI-suggested spans to padded scaled pending boxes and skips duplicate overlaps', () => {
+    const words: OcrWordBox[] = [
+      { text: 'Contact:', confidence: 97, lineIndex: 0, bbox: { x: 20, y: 20, width: 100, height: 24 } },
+      { text: 'Rohan', confidence: 95, lineIndex: 0, bbox: { x: 130, y: 20, width: 80, height: 24 } },
+      { text: 'Mehta', confidence: 95, lineIndex: 0, bbox: { x: 220, y: 20, width: 80, height: 24 } },
+    ];
+    const fullText = 'Contact: Rohan Mehta';
+    const aiFindings = [
+      {
+        id: 'ai-1',
+        messageId: 'img-1',
+        detectorId: 'ai-ner',
+        category: 'person' as const,
+        start: 9,
+        end: 20,
+        confidence: 'high' as const,
+        status: 'accepted' as const, // even if caller sets accepted, AI mapping must force pending
+        maskedPreview: 'Ro••••ta',
+        reason: 'AI detected person name',
+        value: 'Rohan Mehta',
+      },
+    ];
+
+    const mapped = mapSpansToOcrRegions(words, fullText, aiFindings, {
+      scaleX: 2,
+      scaleY: 2,
+      padding: 4,
+      source: 'ai',
+      forcePending: true,
+    });
+    expect(mapped).toHaveLength(1);
+    expect(mapped[0]!.source).toBe('ai');
+    expect(mapped[0]!.status).toBe('pending');
+    expect(mapped[0]!.rect).toEqual({ x: 61, y: 6, width: 93, height: 20 });
+
+    const firstMerge = mergeNewAiRegions([], mapped);
+    expect(firstMerge.added).toBe(1);
+    expect(firstMerge.skippedDuplicates).toBe(0);
+
+    // Re-adding the same overlapping AI region should be skipped, not stacked.
+    const dupMerge = mergeNewAiRegions(firstMerge.merged, mapped);
+    expect(dupMerge.added).toBe(0);
+    expect(dupMerge.skippedDuplicates).toBe(1);
+    expect(dupMerge.merged).toHaveLength(1);
   });
 });
 

@@ -85,6 +85,7 @@ export function AIReviewPanel({
     return base.join(',');
   }, []);
   const ollamaOriginsPowerShell = `$env:OLLAMA_ORIGINS="${originsList}"`;
+  const ollamaOriginsPowerShellUser = `[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS", "${originsList}", "User")`;
   const ollamaOriginsUnix = `export OLLAMA_ORIGINS="${originsList}"`;
 
   // Cloud BYOK state (API key held strictly in memory, cleared on close/unmount option)
@@ -471,34 +472,52 @@ export function AIReviewPanel({
                   <p className="font-medium text-[var(--text)]">Enable browser access (then restart Ollama/xOllama):</p>
                   <div className="flex items-center justify-between gap-2">
                     <code className="font-mono-doc truncate text-[var(--text-muted)]" title={ollamaOriginsPowerShell}>
-                      PS: {ollamaOriginsPowerShell}
+                      PowerShell (session): {ollamaOriginsPowerShell}
                     </code>
                     <button
                       type="button"
                       onClick={() => {
                         void navigator.clipboard?.writeText(ollamaOriginsPowerShell);
-                        setStatusMsg('Copied PowerShell OLLAMA_ORIGINS command.');
+                        setStatusMsg('Copied PowerShell session OLLAMA_ORIGINS command.');
                       }}
                       className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] hover:bg-[var(--surface-muted)]"
                     >
-                      <Copy className="h-3 w-3" aria-hidden="true" /> Copy PS
+                      <Copy className="h-3 w-3" aria-hidden="true" /> PowerShell (Windows)
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <code className="font-mono-doc truncate text-[var(--text-muted)]" title={ollamaOriginsPowerShellUser}>
+                      PowerShell (permanent User): {ollamaOriginsPowerShellUser}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(ollamaOriginsPowerShellUser);
+                        setStatusMsg('Copied permanent Windows User OLLAMA_ORIGINS command.');
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] hover:bg-[var(--surface-muted)]"
+                    >
+                      <Copy className="h-3 w-3" aria-hidden="true" /> Permanent User Env
                     </button>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <code className="font-mono-doc truncate text-[var(--text-muted)]" title={ollamaOriginsUnix}>
-                      sh: {ollamaOriginsUnix}
+                      Bash/Zsh: {ollamaOriginsUnix}
                     </code>
                     <button
                       type="button"
                       onClick={() => {
                         void navigator.clipboard?.writeText(ollamaOriginsUnix);
-                        setStatusMsg('Copied macOS/Linux OLLAMA_ORIGINS command.');
+                        setStatusMsg('Copied Bash/Zsh OLLAMA_ORIGINS command.');
                       }}
                       className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] hover:bg-[var(--surface-muted)]"
                     >
-                      <Copy className="h-3 w-3" aria-hidden="true" /> Copy sh
+                      <Copy className="h-3 w-3" aria-hidden="true" /> Bash/Zsh (macOS/Linux)
                     </button>
                   </div>
+                  <p className="text-[10px] text-[var(--text-subtle)]">
+                    If <code>ollama</code> is not in PATH, restart your xOllama/Ollama app from the Start menu after setting the User variable.
+                  </p>
                 </div>
               )}
               {ollamaModels.length > 0 ? (

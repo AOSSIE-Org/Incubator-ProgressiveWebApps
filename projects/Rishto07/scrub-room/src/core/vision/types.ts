@@ -14,7 +14,7 @@ export interface PixelRect {
 export interface RedactionRegion {
   id: string;
   rect: PixelRect;
-  source: 'ocr' | 'manual';
+  source: 'ocr' | 'ai' | 'manual';
   status: ReviewStatus;
   category: FindingCategory | 'manual';
   label: string;

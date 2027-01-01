@@ -5,12 +5,20 @@ import {
   Eye,
   ImagePlus,
   ScanText,
+  Sparkles,
   Square,
   Trash2,
   X,
 } from 'lucide-react';
+import { AIReviewPanel } from './AIReviewPanel';
+import { ErrorBoundary } from './ErrorBoundary';
+import type { AIReviewResponse } from '../core/aiProvider';
+import { detectInText } from '../core/detectors';
+import type { ConversationMessage } from '../core/types';
 import {
   mapOcrFindingsToRegions,
+  mapSpansToOcrRegions,
+  mergeNewAiRegions,
   renderSanitizedImageBlob,
   runScreenshotOcr,
   validateImageFile,
@@ -36,6 +44,7 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
   const [zoom, setZoom] = useState<number>(1);
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
 
   // Manual rectangle draw state
   const [drawStart, setDrawStart] = useState<{ x: number; y: number } | null>(null);
@@ -260,6 +269,35 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
     onStatus?.(`Applied all ${activeItem.regions.length} redaction region(s).`);
   };
 
+  const ocrMessages: ConversationMessage[] = activeItem?.ocrResult?.text.trim()
+    ? [{ id: activeItem.id, role: 'unknown', content: activeItem.ocrResult.text }]
+    : [];
+
+  const ocrRuleFindings = activeItem?.ocrResult?.text.trim()
+    ? detectInText(activeItem.id, activeItem.ocrResult.text, { includeExampleDomains: true }).findings
+    : [];
+
+  const handleApplyAIResponse = (response: AIReviewResponse) => {
+    if (!activeItem?.ocrResult) return;
+    const aiRegions = mapSpansToOcrRegions(
+      activeItem.ocrResult.words,
+      activeItem.ocrResult.text,
+      response.findings,
+      {
+        scaleX: activeItem.ocrResult.scaleX,
+        scaleY: activeItem.ocrResult.scaleY,
+        source: 'ai',
+        forcePending: true,
+      },
+    );
+    const { merged, added, skippedDuplicates } = mergeNewAiRegions(activeItem.regions, aiRegions);
+    updateItem(activeItem.id, (it) => ({ ...it, regions: merged }));
+    onStatus?.(
+      `AI added ${added} pending region(s)` +
+        (skippedDuplicates > 0 ? ` (${skippedDuplicates} duplicate overlap skipped).` : '.'),
+    );
+  };
+
   if (items.length === 0) {
     return (
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
@@ -440,6 +478,20 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
                 <Square className="h-3 w-3" aria-hidden="true" /> Cancel
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setAiPanelOpen(true)}
+              disabled={!activeItem?.ocrResult?.text.trim() || Boolean(ocrProgress)}
+              title={
+                activeItem?.ocrResult?.text.trim()
+                  ? 'Run contextual AI review on extracted OCR text'
+                  : 'Run Auto-Detect Sensitive Info first to extract OCR text'
+              }
+              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--surface-muted)] disabled:opacity-45"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+              AI Review
+            </button>
             <button
               type="button"
               onClick={() => setPreviewSanitized((v) => !v)}
@@ -623,7 +675,14 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-[var(--text)]">{r.label}</span>
+                      <span className="flex items-center gap-1.5 font-medium text-[var(--text)]">
+                        {r.label}
+                        {r.source === 'ai' && (
+                          <span className="rounded bg-[var(--mark-pending)] px-1 py-0.5 text-[9px] font-semibold uppercase text-[var(--mark-pending-text)]">
+                            AI · {r.status}
+                          </span>
+                        )}
+                      </span>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -682,6 +741,16 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
           )}
         </div>
       </aside>
+
+      <ErrorBoundary label="AI Review panel">
+        <AIReviewPanel
+          open={aiPanelOpen}
+          messages={ocrMessages}
+          findings={ocrRuleFindings}
+          onClose={() => setAiPanelOpen(false)}
+          onApplyAIResponse={handleApplyAIResponse}
+        />
+      </ErrorBoundary>
     </div>
   );
 }

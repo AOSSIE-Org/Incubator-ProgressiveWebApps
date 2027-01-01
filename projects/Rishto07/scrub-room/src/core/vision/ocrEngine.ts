@@ -1,5 +1,5 @@
 import { detectInText } from '../detectors';
-import { CATEGORY_META } from '../types';
+import { CATEGORY_META, type Finding } from '../types';
 import type { OcrResult, OcrWordBox, PixelRect, RedactionRegion } from './types';
 
 export interface OcrProgressUpdate {
@@ -97,24 +97,23 @@ export function mergeSameLineRegions(regions: RedactionRegion[], gapPx = 6): Red
 }
 
 /**
- * Pure helper: maps deterministic findings in OCR text back to padded, scaled word bounding boxes.
- * Exported separately so coordinate mapping can be thoroughly unit-tested without WASM.
+ * Pure helper: maps arbitrary text findings (deterministic OCR OR contextual AI suggestions)
+ * back to padded, scaled pixel bounding boxes on the screenshot.
  */
-export function mapOcrFindingsToRegions(
+export function mapSpansToOcrRegions(
   words: OcrWordBox[],
   fullText: string,
-  options: MapOcrOptions = {},
+  findings: Finding[],
+  options: MapOcrOptions & { source?: 'ocr' | 'ai'; forcePending?: boolean } = {},
 ): RedactionRegion[] {
-  if (words.length === 0 || !fullText.trim()) return [];
-  const { findings } = detectInText('ocr', fullText, {
-    includeExampleDomains: options.includeExampleDomains ?? true,
-  });
-  if (findings.length === 0) return [];
+  if (words.length === 0 || !fullText.trim() || findings.length === 0) return [];
 
   const scaleX = options.scaleX && options.scaleX > 0 ? options.scaleX : 1;
   const scaleY = options.scaleY && options.scaleY > 0 ? options.scaleY : 1;
   const pad = options.padding ?? 4;
   const shouldMerge = options.merge ?? true;
+  const source = options.source ?? 'ocr';
+  const forcePending = options.forcePending ?? source === 'ai';
 
   // Reconstruct character offsets for each OCR word in fullText.
   const wordOffsets: Array<{ word: OcrWordBox; start: number; end: number }> = [];
@@ -137,12 +136,11 @@ export function mapOcrFindingsToRegions(
 
     // Group overlapping words by line so multi-line spans emit neat per-line boxes instead of giant blocks.
     const groups = new Map<number, typeof overlapping>();
-    overlapping.forEach((o, idx) => {
+    overlapping.forEach((o) => {
       const key = o.word.lineIndex ?? 0;
       const bucket = groups.get(key) ?? [];
       bucket.push(o);
       groups.set(key, bucket);
-      void idx;
     });
 
     for (const [lineKey, group] of groups.entries()) {
@@ -171,10 +169,10 @@ export function mapOcrFindingsToRegions(
       };
 
       regions.push({
-        id: `ocr-${i}-${lineKey}-${rect.x}-${rect.y}`,
+        id: `${source}-${i}-${lineKey}-${rect.x}-${rect.y}`,
         rect,
-        source: 'ocr',
-        status: CATEGORY_META[f.category].defaultAccepted ? 'accepted' : 'pending',
+        source,
+        status: forcePending ? 'pending' : CATEGORY_META[f.category].defaultAccepted ? 'accepted' : 'pending',
         category: f.category,
         label: CATEGORY_META[f.category].label,
         confidence: Math.round(confSum / group.length),
@@ -184,6 +182,60 @@ export function mapOcrFindingsToRegions(
   }
 
   return shouldMerge ? mergeSameLineRegions(regions) : regions;
+}
+
+function rectsOverlapSubstantially(a: PixelRect, b: PixelRect): boolean {
+  const ix = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x));
+  const iy = Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+  const inter = ix * iy;
+  if (inter <= 0) return false;
+  const minArea = Math.max(1, Math.min(a.width * a.height, b.width * b.height));
+  return inter / minArea >= 0.5;
+}
+
+/**
+ * Pure helper: appends new AI-suggested regions while skipping duplicates that already
+ * substantially overlap an existing rule, manual, or AI region on the same line.
+ */
+export function mergeNewAiRegions(
+  existing: RedactionRegion[],
+  incoming: RedactionRegion[],
+): { merged: RedactionRegion[]; added: number; skippedDuplicates: number } {
+  const out = [...existing];
+  let added = 0;
+  let skippedDuplicates = 0;
+
+  for (const cand of incoming) {
+    const dup = out.some((cur) => rectsOverlapSubstantially(cur.rect, cand.rect));
+    if (dup) {
+      skippedDuplicates += 1;
+      continue;
+    }
+    out.push({ ...cand, source: 'ai', status: 'pending' });
+    added += 1;
+  }
+
+  return { merged: out, added, skippedDuplicates };
+}
+
+/**
+ * Pure helper: maps deterministic findings in OCR text back to padded, scaled word bounding boxes.
+ * Exported separately so coordinate mapping can be thoroughly unit-tested without WASM.
+ */
+export function mapOcrFindingsToRegions(
+  words: OcrWordBox[],
+  fullText: string,
+  options: MapOcrOptions = {},
+): RedactionRegion[] {
+  if (words.length === 0 || !fullText.trim()) return [];
+  const { findings } = detectInText('ocr', fullText, {
+    includeExampleDomains: options.includeExampleDomains ?? true,
+  });
+  return mapSpansToOcrRegions(words, fullText, findings, {
+    ...options,
+    source: 'ocr',
+    forcePending: false,
+  });
 }
 
 /**
