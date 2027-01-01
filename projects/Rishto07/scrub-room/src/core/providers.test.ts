@@ -159,6 +159,47 @@ describe('OllamaProvider', () => {
     expect(cors.port).toBe('22434');
     expect(cors.detail).toContain('22434');
   });
+
+  it('surfaces real JSON error body on HTTP 500 responses', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'model requires more memory' }), { status: 500 }),
+      ),
+    );
+    const provider = new OllamaProvider();
+    await expect(
+      provider.analyze({ messages: SAMPLE_MSGS, modelId: 'qwen2.5:7b' }),
+    ).rejects.toThrow(/HTTP 500: model requires more memory/);
+  });
+
+  it('retries without format=json if the server rejects the format field', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'unsupported format option' }), { status: 400 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            message: {
+              content: JSON.stringify({
+                findings: [{ messageId: 'm1', quote: 'Rohan Mehta', category: 'person', reason: 'Name' }],
+              }),
+            },
+          }),
+          { status: 200 },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const provider = new OllamaProvider();
+    const out = await provider.analyze({ messages: SAMPLE_MSGS, modelId: 'phi4-mini' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const secondBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body));
+    expect(secondBody.format).toBeUndefined();
+    expect(out.findings).toHaveLength(1);
+    expect(out.findings[0]!.value).toBe('Rohan Mehta');
+  });
 });
 
 describe('CloudByokProvider', () => {

@@ -48,6 +48,27 @@ function extractPort(baseUrl: string): string {
   }
 }
 
+async function readOllamaErrorDetail(res: Response): Promise<string> {
+  try {
+    const raw = (await res.text()).trim();
+    if (!raw) return '';
+    try {
+      const parsed = JSON.parse(raw) as { error?: unknown; message?: unknown };
+      if (typeof parsed.error === 'string' && parsed.error.trim()) {
+        return parsed.error.trim().slice(0, 240);
+      }
+      if (typeof parsed.message === 'string' && parsed.message.trim()) {
+        return parsed.message.trim().slice(0, 240);
+      }
+    } catch {
+      // Plain-text body fallback below.
+    }
+    return raw.replace(/\s+/g, ' ').slice(0, 240);
+  } catch {
+    return '';
+  }
+}
+
 export class OllamaProvider implements AIReviewProvider {
   readonly kind = 'ollama-local' as const;
   readonly displayName = 'Local Ollama';
@@ -198,27 +219,34 @@ export class OllamaProvider implements AIReviewProvider {
 
     const { system, userPayload } = buildContextualReviewPrompt(request.messages);
 
-    let res: Response;
-    try {
-      res = await fetchWithTimeout(
+    const sendChat = async (includeJsonFormat: boolean): Promise<Response> => {
+      const body: Record<string, unknown> = {
+        model: modelId,
+        stream: false,
+        options: { temperature: 0 },
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: userPayload },
+        ],
+      };
+      if (includeJsonFormat) {
+        body.format = 'json';
+      }
+      return fetchWithTimeout(
         `${baseUrl}/api/chat`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: modelId,
-            stream: false,
-            format: 'json',
-            options: { temperature: 0 },
-            messages: [
-              { role: 'system', content: system },
-              { role: 'user', content: userPayload },
-            ],
-          }),
+          body: JSON.stringify(body),
         },
         request.timeoutMs ?? 90_000,
         request.signal,
       );
+    };
+
+    let res: Response;
+    try {
+      res = await sendChat(true);
     } catch (err) {
       if (err instanceof AIProviderError) throw err;
       throw new AIProviderError(
@@ -231,8 +259,42 @@ export class OllamaProvider implements AIReviewProvider {
     if (res.status === 404) {
       throw new AIProviderError('MODEL_NOT_INSTALLED', `Model "${modelId}" is not installed in Ollama.`);
     }
+
     if (!res.ok) {
-      throw new AIProviderError('UNKNOWN', `Ollama returned HTTP ${res.status}.`, res.status >= 500);
+      const detail = await readOllamaErrorDetail(res);
+      if ((res.status === 400 || res.status === 500) && /\bformat\b/i.test(detail)) {
+        try {
+          res = await sendChat(false);
+        } catch (err) {
+          if (err instanceof AIProviderError) throw err;
+          throw new AIProviderError(
+            'CONNECTION_REFUSED',
+            `Could not reach local Ollama (${baseUrl}). Check that it is running and check CORS / OLLAMA_ORIGINS.`,
+            true,
+          );
+        }
+        if (res.status === 404) {
+          throw new AIProviderError('MODEL_NOT_INSTALLED', `Model "${modelId}" is not installed in Ollama.`);
+        }
+        if (!res.ok) {
+          const retryDetail = await readOllamaErrorDetail(res);
+          throw new AIProviderError(
+            'UNKNOWN',
+            retryDetail
+              ? `Ollama returned HTTP ${res.status}: ${retryDetail}`
+              : `Ollama returned HTTP ${res.status}.`,
+            res.status >= 500,
+          );
+        }
+      } else {
+        throw new AIProviderError(
+          'UNKNOWN',
+          detail
+            ? `Ollama returned HTTP ${res.status}: ${detail}`
+            : `Ollama returned HTTP ${res.status}.`,
+          res.status >= 500,
+        );
+      }
     }
 
     const payload = (await res.json()) as { message?: { content?: string } };
