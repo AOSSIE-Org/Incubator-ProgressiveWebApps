@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <style>
+    body {
+      margin: 0;
+      background: #0c1118;
+      color: #eef3fa;
+      font: 750 64px Inter;
+      letter-spacing: -3px;
+    }
+    header {
+      position: absolute;
+      left: 62px;
+      top: 64px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 44px;
+      letter-spacing: -2px;
+    }
+    main {
+      position: absolute;
+      top: 201px;
+      left: 64px;
+      line-height: 1.09;
+    }
+    span {
+      color: #42debf;
+    }
+    svg {
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+  </style>
+  <header><img src="logo.svg" width="58" alt="" />RepoAtlas</header>
+  <main>
+    Understand any<br />codebase.<br /><span>Find your first<br />contribution.</span>
+  </main>
+  <svg width="570" height="630" viewBox="0 0 570 630">
+    <defs>
+      <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+        <circle cx="12" cy="12" r="1.6" fill="#28333f" />
+      </pattern>
+      <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+        <path fill="#88baff" d="M0 0L6 3L0 6Z" />
+      </marker>
+    </defs>
+    <path fill="url(#grid)" d="M0 36H550V600H0Z" />
+    <g fill="none" stroke="#88baff" stroke-width="3" marker-end="url(#arrow)">
+      <path d="M260 186V220Q260 232 248 232H144Q132 232 132 244V274" />
+      <path d="M260 186V220Q260 232 272 232H376Q388 232 388 244V274" />
+      <path d="M132 358V438" />
+      <path d="M388 358V438" />
+    </g>
+    <g font-size="29" letter-spacing="-1" text-anchor="middle">
+      <rect
+        x="151"
+        y="102"
+        width="218"
+        height="84"
+        rx="16"
+        stroke="#42debf"
+        stroke-width="3"
+        fill="#142b2e"
+      />
+      <text x="260" y="154" fill="#42debf">main.ts</text>
+      <g stroke="#647ea4" stroke-width="2" fill="#182333">
+        <rect x="23" y="274" width="218" height="84" rx="16" />
+        <rect x="279" y="274" width="218" height="84" rx="16" />
+        <rect x="23" y="438" width="218" height="84" rx="16" />
+        <rect x="279" y="438" width="218" height="84" rx="16" />
+      </g>
+      <g fill="#eef3fa">
+        <text x="132" y="326">list.ts</text>
+        <text x="388" y="326">search.ts</text>
+        <text x="132" y="490">theme.ts</text>
+        <text x="388" y="490">text.ts</text>
+      </g>
+    </g>
+  </svg>
+</html>

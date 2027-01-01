@@ -10,7 +10,7 @@
     "preview": "vite preview --config preview.config.ts",
     "unit": "vitest run --coverage",
     "e2e": "node scripts/browser.mjs",
-    "test": "npm run check && npm run unit && npm run build && npm run e2e",
+    "test": "npm run check && npm run unit && npm run build && node --test tests/metadata.test.mjs && npm run e2e",
     "evaluate": "tsx scripts/evaluate.ts",
     "live": "LIVE=1 npm run e2e",
     "webllm": "WEBLLM=1 npm run e2e"

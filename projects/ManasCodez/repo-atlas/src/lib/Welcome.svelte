@@ -160,7 +160,7 @@
     </button>
     <div class="aiNote"><Sparkles size={14} /> AI only receives source when you ask.</div>
     {#if recent.length}
-      <h3 class="row"><History size={15} /> Recent workspaces</h3>
+      <h2 class="row section-label"><History size={15} /> Recent workspaces</h2>
       {#each recent as w}<div class="row recent">
           <button class="grow justify-start" onclick={() => restore(w)}>
             <span class="truncate" title={w.name}>{w.name}</span>
