@@ -1,12 +1,13 @@
 /* ScrubRoom Service Worker — App Shell Only
  * NEVER caches imported user documents, transcripts, or exported ZIPs.
  */
-const CACHE_NAME = 'scrubroom-shell-v3';
+const CACHE_NAME = 'scrubroom-shell-v4';
 const APP_SHELL_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon.svg',
+  './aossie-logo.svg',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',
