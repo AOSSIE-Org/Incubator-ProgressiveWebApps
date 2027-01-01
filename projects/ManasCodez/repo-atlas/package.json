@@ -13,7 +13,8 @@
     "test": "npm run check && npm run unit && npm run build && node --test tests/metadata.test.mjs && npm run e2e",
     "evaluate": "tsx scripts/evaluate.ts",
     "live": "LIVE=1 npm run e2e",
-    "webllm": "WEBLLM=1 npm run e2e"
+    "webllm": "WEBLLM=1 npm run e2e",
+    "deploy": "BASE_PATH=/Aossie-Incubator-ProgressiveWebApps SITE_URL=https://manascodez.github.io/Aossie-Incubator-ProgressiveWebApps/ npm run build && npx gh-pages -d build --nojekyll"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
