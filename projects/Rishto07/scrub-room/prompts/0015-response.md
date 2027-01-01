@@ -1,0 +1,1 @@
+Running all 8 Playwright E2E tests (desktop + mobile Chromium covering transcript review, AI NER vs LLM panel, restored mobile Undo/Redo, synthetic screenshot upload + opaque mask + sanitised preview, XSS, offline Service Worker, and axe-core WCAG 2A/2AA).

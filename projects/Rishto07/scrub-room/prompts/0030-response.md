@@ -1,0 +1,1 @@
+Waiting for the live Tesseract OCR online + offline verification run (`task-588`). Meanwhile, the local-only authentic transcript staging file (`scrubroom-transcript-staging.md`: 8 user turns, 21 assistant turns, `51.5 KB`) and GitHub Pages workflow template are ready.

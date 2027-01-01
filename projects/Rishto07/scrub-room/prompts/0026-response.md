@@ -1,0 +1,1 @@
+Waiting for the real browser `xollama` (`phi4-mini:latest`) inference run inside ScrubRoom's UI (`task-557`) to finish.

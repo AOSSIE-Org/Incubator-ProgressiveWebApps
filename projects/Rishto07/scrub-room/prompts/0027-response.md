@@ -1,0 +1,1 @@
+Re-running the live browser `xollama` (`phi4-mini:latest`) UI verification after replacing the hardcoded `"m1"` prompt example with the actual input `messageId`.

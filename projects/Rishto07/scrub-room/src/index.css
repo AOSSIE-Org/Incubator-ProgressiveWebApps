@@ -1,0 +1,246 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ScrubRoom — Spatial Obsidian Architecture (Zero external fonts/CDNs) */
+:root {
+  --bg: #eef0f6;
+  --bg-recessed: #e4e7f0;
+  --surface: rgba(255, 255, 255, 0.86);
+  --surface-solid: #ffffff;
+  --surface-muted: rgba(241, 243, 249, 0.9);
+  --surface-elevated: rgba(255, 255, 255, 0.95);
+  --border: rgba(22, 24, 34, 0.1);
+  --border-strong: rgba(22, 24, 34, 0.18);
+  --specular: rgba(255, 255, 255, 0.9);
+  --text: #11131b;
+  --text-muted: #494e61;
+  --text-subtle: #666c82;
+  --accent: #4450b7;
+  --accent-hover: #3540a1;
+  --accent-soft: #e6e9fc;
+  --accent-text: #27307c;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --ok: #047857;
+  --ok-soft: #d1fae5;
+  --pending: #b45309;
+  --pending-soft: #fef3c7;
+  --pending-text: #78350f;
+  --ai: #4f46e5;
+  --ai-soft: #e0e7ff;
+  --ai-text: #312e81;
+  --mark-pending: #fde68a;
+  --mark-pending-text: #451a03;
+  --mark-accepted: #0c0e14;
+  --mark-accepted-text: #f4f5f8;
+  --mark-rejected: #e4e6ef;
+  --mark-rejected-text: #565c72;
+  --checker-a: #e3e6f0;
+  --checker-b: #eff1f7;
+  --spot-color: rgba(68, 80, 183, 0.12);
+  --well-a: rgba(68, 80, 183, 0.12);
+  --well-b: rgba(16, 185, 129, 0.08);
+  --dot-color: rgba(22, 24, 34, 0.07);
+  --pane-shadow: 0 12px 32px -16px rgba(17, 19, 27, 0.14), 0 1px 0 0 rgba(255, 255, 255, 0.8) inset;
+}
+
+.dark {
+  --bg: #07080b;
+  --bg-recessed: #050608;
+  --surface: rgba(17, 19, 26, 0.78);
+  --surface-solid: #11131a;
+  --surface-muted: rgba(26, 29, 40, 0.78);
+  --surface-elevated: rgba(31, 35, 48, 0.86);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --specular: rgba(255, 255, 255, 0.12);
+  --text: #f0f2f8;
+  --text-muted: #9da4bc;
+  --text-subtle: #6e768f;
+  --accent: #6366f1;
+  --accent-hover: #7c7ff5;
+  --accent-soft: rgba(99, 102, 241, 0.16);
+  --accent-text: #c7d2fe;
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --ok: #10b981;
+  --ok-soft: rgba(16, 185, 129, 0.14);
+  --pending: #f59e0b;
+  --pending-soft: rgba(245, 158, 11, 0.14);
+  --pending-text: #fde68a;
+  --ai: #818cf8;
+  --ai-soft: rgba(129, 140, 248, 0.16);
+  --ai-text: #c7d2fe;
+  --mark-pending: rgba(245, 158, 11, 0.24);
+  --mark-pending-text: #fde68a;
+  --mark-accepted: #040507;
+  --mark-accepted-text: #e2e6f2;
+  --mark-rejected: rgba(148, 163, 184, 0.12);
+  --mark-rejected-text: #94a3b8;
+  --checker-a: #11131b;
+  --checker-b: #0a0b10;
+  --spot-color: rgba(129, 140, 248, 0.16);
+  --well-a: rgba(99, 102, 241, 0.18);
+  --well-b: rgba(16, 185, 129, 0.10);
+  --dot-color: rgba(255, 255, 255, 0.055);
+  --pane-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.8), 0 1px 0 0 rgba(255, 255, 255, 0.07) inset;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+code,
+pre,
+.font-mono-doc {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Atmospheric layered radial light wells + subtle dot matrix */
+.atmospheric-bg {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(60rem 36rem at 18% -10%, var(--well-a), transparent 60%),
+    radial-gradient(48rem 30rem at 88% 108%, var(--well-b), transparent 60%),
+    radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: auto, auto, 24px 24px;
+}
+
+/* Floating spatial glass pane with crisp top specular hairline */
+.spatial-pane {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--pane-shadow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.glass-panel {
+  background-color: color-mix(in srgb, var(--surface-solid) 88%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: var(--pane-shadow);
+}
+
+/* Pointer-reactive spotlight card glow */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+  background: radial-gradient(
+    220px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    var(--spot-color),
+    transparent 70%
+  );
+}
+
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+
+/* Animated scanning beam */
+@keyframes scan-sweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+.scan-beam-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.scan-beam-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 44%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--accent) 18%, transparent),
+    color-mix(in srgb, var(--accent) 70%, transparent)
+  );
+  border-bottom: 1.5px solid var(--accent);
+  box-shadow: 0 4px 24px color-mix(in srgb, var(--accent) 45%, transparent);
+  animation: scan-sweep 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.canvas-checkerboard {
+  background-color: var(--checker-b);
+  background-image:
+    linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .scan-beam-line {
+    animation: none;
+    display: none;
+  }
+}
+
+.sr-only-focusable:not(:focus):not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

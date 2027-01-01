@@ -1,0 +1,1 @@
+Running live **Tesseract OCR (`eng.traineddata`)** (`task-601`) after fixing the `importScripts` CSP rule for Tesseract's worker, and live **Browser NER (`Xenova/bert-base-NER`)** (`task-604`). I'll inspect both outcomes and run **Browser LLM (`Qwen2.5-0.5B-Instruct`)** right after.

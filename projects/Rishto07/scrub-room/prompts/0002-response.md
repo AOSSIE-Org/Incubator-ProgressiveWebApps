@@ -1,0 +1,1 @@
+Building and verifying `ScrubRoom` (typecheck, lint, Vitest unit/integration tests, synthetic benchmark, and production build). Once the build task reports back, I'll run Playwright browser/accessibility tests, capture desktop and mobile screenshots, and finish all documentation deliverables.

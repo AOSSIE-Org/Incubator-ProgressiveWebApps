@@ -1,0 +1,1 @@
+Inspecting live Tesseract OCR output in the `Regions` panel (`task-612`) while live Browser NER (`task-604`) runs.

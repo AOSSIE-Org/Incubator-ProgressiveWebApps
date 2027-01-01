@@ -1,0 +1,1 @@
+Waiting for the Playwright offline service-worker tests to finish after injecting build-time precache assets into `dist/sw.js`.

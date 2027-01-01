@@ -1,0 +1,1 @@
+Waiting for the offline service-worker verification tests in Playwright to finish (4/6 already passed on desktop and mobile Chromium).

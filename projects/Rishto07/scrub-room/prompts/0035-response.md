@@ -1,0 +1,1 @@
+Running live **Browser NER (`Xenova/bert-base-NER`)** (`task-637`) after adding `blob:` to `script-src` CSP (fixing the real ONNX Runtime Web WASM worker block caught in the previous run).
