@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   ArrowDown,
   ArrowUp,
@@ -25,10 +26,13 @@ import { AIReviewPanel } from './components/AIReviewPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ExportModal } from './components/ExportModal';
 import { Footer } from './components/Footer';
+import { HeroLanding } from './components/HeroLanding';
 import { HighlightEditor } from './components/HighlightEditor';
 import { ImportView } from './components/ImportView';
+import { ScanBeam, SpotlightCard } from './components/MotionPrimitives';
 import { PrivacyModal } from './components/PrivacyModal';
 import { ScreenshotWorkspace } from './components/ScreenshotWorkspace';
+import { SYNTHETIC_DEMO_TRANSCRIPT } from './sampleData';
 import type { AIReviewResponse } from './core/aiProvider';
 import { detectInMessages, maskPreview } from './core/detectors';
 import { markMessageAIFindingsStale, mergeHybridFindings } from './core/hybridEngine';
@@ -72,6 +76,7 @@ export default function App() {
   const [isScanning, setIsScanning] = useState(false);
 
   const [workspaceTab, setWorkspaceTab] = useState<'transcripts' | 'screenshots'>('transcripts');
+  const [showHero, setShowHero] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
@@ -191,6 +196,7 @@ export default function App() {
         setMessages(res.messages);
         setActiveMessageId(res.messages[0]?.id ?? null);
         setPreviewMode('review');
+        setShowHero(false);
         runDetection(res.messages);
         if (res.warnings.length > 0) {
           showToast(res.warnings[0]!);
@@ -620,14 +626,14 @@ export default function App() {
             {filteredFindings.map((f) => {
               const selected = f.id === selectedFindingId;
               return (
-                <li
-                  key={f.id}
-                  className={`rounded-lg border p-2.5 text-xs transition-colors ${
-                    selected
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)]/25'
-                      : 'border-[var(--border)] bg-[var(--surface)]'
-                  }`}
-                >
+                <li key={f.id}>
+                  <SpotlightCard
+                    className={`rounded-xl border p-2.5 text-xs transition-all duration-150 ${
+                      selected
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)]/35 shadow-sm'
+                        : 'border-[var(--border)] bg-[var(--surface-muted)]/60 hover:border-[var(--border-strong)]'
+                    }`}
+                  >
                   <button
                     type="button"
                     onClick={() => {
@@ -679,6 +685,7 @@ export default function App() {
                       Keep
                     </button>
                   </div>
+                  </SpotlightCard>
                 </li>
               );
             })}
@@ -696,7 +703,8 @@ export default function App() {
   );
 
   return (
-    <div className="flex h-full flex-col bg-[var(--bg)] text-[var(--text)]">
+    <MotionConfig reducedMotion="user">
+    <div className="atmospheric-bg flex h-full flex-col text-[var(--text)]">
       <a
         href="#main-workspace"
         className="sr-only-focusable left-2 top-2 z-50 rounded bg-[var(--accent)] px-3 py-1.5 text-xs text-white"
@@ -704,33 +712,43 @@ export default function App() {
         Skip to workspace
       </a>
 
-      <header className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4">
+      <header className="spatial-pane z-20 mx-3 mt-3 flex h-[52px] shrink-0 items-center justify-between gap-3 rounded-2xl px-4">
         <div className="flex items-center gap-2.5">
-          <img src="./icon.svg" alt="" className="h-7 w-7 rounded-md" />
-          <span className="hidden text-sm font-semibold tracking-tight sm:inline">ScrubRoom</span>
-          <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setWorkspaceTab('transcripts')}
-              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                workspaceTab === 'transcripts'
-                  ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-              }`}
-            >
-              Transcripts
-            </button>
-            <button
-              type="button"
-              onClick={() => setWorkspaceTab('screenshots')}
-              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                workspaceTab === 'screenshots'
-                  ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-              }`}
-            >
-              Screenshots
-            </button>
+          <button
+            type="button"
+            onClick={() => setShowHero((v) => !v)}
+            title="Toggle landing overview"
+            className="inline-flex items-center gap-2 rounded-lg pr-1 transition-opacity hover:opacity-80"
+          >
+            <img src="./icon.svg" alt="" className="h-7 w-7 rounded-md" />
+            <span className="hidden text-sm font-semibold tracking-tight sm:inline">ScrubRoom</span>
+          </button>
+          <div className="relative inline-flex rounded-xl border border-[var(--border)] bg-[var(--bg-recessed)] p-0.5 text-xs">
+            {(['transcripts', 'screenshots'] as const).map((tab) => {
+              const active = !showHero && workspaceTab === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => {
+                    setShowHero(false);
+                    setWorkspaceTab(tab);
+                  }}
+                  className={`relative z-10 rounded-lg px-3 py-1 font-medium capitalize transition-colors ${
+                    active ? 'text-[var(--text)]' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="top-workspace-pill"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="absolute inset-0 -z-10 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-xs"
+                    />
+                  )}
+                  {tab}
+                </button>
+              );
+            })}
           </div>
           <span className="hidden shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)] xl:inline">
             {isOffline ? 'Offline' : persistEnabled ? 'Local IndexedDB' : 'Memory-only'}
@@ -817,24 +835,76 @@ export default function App() {
         </div>
       </header>
 
-      <div id="main-workspace" className="min-h-0 flex-1 overflow-auto">
-        {workspaceTab === 'screenshots' ? (
-          <ErrorBoundary label="Screenshot & OCR workspace">
-            <ScreenshotWorkspace onStatus={showToast} />
-          </ErrorBoundary>
+      <div id="main-workspace" className="min-h-0 flex-1 overflow-auto p-3">
+        <AnimatePresence mode="wait">
+        {showHero ? (
+          <motion.div
+            key="hero"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+            className="h-full"
+          >
+            <HeroLanding
+              onOpenWorkbench={() => {
+                setWorkspaceTab('transcripts');
+                setShowHero(false);
+              }}
+              onTrySample={() => {
+                setWorkspaceTab('transcripts');
+                setShowHero(false);
+                handleImport(SYNTHETIC_DEMO_TRANSCRIPT, 'synthetic-demo.md');
+              }}
+              onOpenScreenshots={() => {
+                setWorkspaceTab('screenshots');
+                setShowHero(false);
+              }}
+            />
+          </motion.div>
+        ) : workspaceTab === 'screenshots' ? (
+          <motion.div
+            key="screenshots"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+            className="h-full"
+          >
+            <ErrorBoundary label="Screenshot & OCR workspace">
+              <ScreenshotWorkspace onStatus={showToast} />
+            </ErrorBoundary>
+          </motion.div>
         ) : messages.length === 0 ? (
-          <ImportView
-            onImport={handleImport}
-            error={importError}
-            onClearError={() => setImportError(null)}
-          />
+          <motion.div
+            key="import"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+            className="h-full"
+          >
+            <ImportView
+              onImport={handleImport}
+              error={importError}
+              onClearError={() => setImportError(null)}
+            />
+          </motion.div>
         ) : (
+          <motion.div
+            key="transcripts"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+            className="h-full"
+          >
           <ErrorBoundary label="Transcript workspace">
-          <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[240px_1fr_300px]">
-            {/* Left sidebar: conversation navigation */}
+          <div className="grid h-full min-h-0 grid-cols-1 gap-3 lg:grid-cols-[240px_1fr_310px]">
+            {/* Left sidebar: floating conversation navigation */}
             <aside
               aria-label="Conversation messages"
-              className="flex flex-col border-b border-[var(--border)] bg-[var(--surface)] lg:border-b-0 lg:border-r"
+              className="spatial-pane flex flex-col overflow-hidden rounded-2xl"
             >
               <div className="flex items-center justify-between border-b border-[var(--border)] px-3.5 py-3">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -919,8 +989,9 @@ export default function App() {
               </ul>
             </aside>
 
-            {/* Center: main document editor */}
-            <main className="flex min-h-0 flex-col p-4">
+            {/* Center: floating main document editor */}
+            <main className="spatial-pane relative flex min-h-0 flex-col overflow-hidden rounded-2xl p-4">
+              <ScanBeam active={isScanning} />
               {activeMessage && (
                 <>
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -990,18 +1061,25 @@ export default function App() {
                         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                         <span className="hidden sm:inline">Copy redacted</span>
                       </button>
-                      <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-xs">
+                      <div className="relative inline-flex rounded-xl border border-[var(--border)] bg-[var(--bg-recessed)] p-0.5 text-xs">
                         {(['review', 'sanitized', 'edit'] as const).map((mode) => (
                           <button
                             key={mode}
                             type="button"
                             onClick={() => setPreviewMode(mode)}
-                            className={`rounded-md px-3 py-1 font-medium capitalize transition-colors ${
+                            className={`relative z-10 rounded-lg px-3 py-1 font-medium capitalize transition-colors ${
                               previewMode === mode
-                                ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
+                                ? 'text-[var(--text)]'
                                 : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                             }`}
                           >
+                            {previewMode === mode && (
+                              <motion.span
+                                layoutId="editor-mode-pill"
+                                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                                className="absolute inset-0 -z-10 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-xs"
+                              />
+                            )}
                             {mode === 'sanitized' ? 'Sanitised' : mode}
                           </button>
                         ))}
@@ -1026,16 +1104,18 @@ export default function App() {
               )}
             </main>
 
-            {/* Right panel: desktop findings */}
+            {/* Right panel: floating desktop findings */}
             <aside
               aria-label="Detected findings"
-              className="hidden min-h-0 flex-col border-l border-[var(--border)] bg-[var(--surface)] lg:flex"
+              className="spatial-pane hidden min-h-0 flex-col overflow-hidden rounded-2xl lg:flex"
             >
               {FindingsPanelContent}
             </aside>
           </div>
           </ErrorBoundary>
+          </motion.div>
         )}
+        </AnimatePresence>
       </div>
 
       {/* Mobile findings drawer */}
@@ -1088,14 +1168,25 @@ export default function App() {
         onClose={() => setPrivacyOpen(false)}
       />
 
+      <AnimatePresence>
       {shortcutsOpen && (
-        <div
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="shortcuts-dialog-title"
         >
-          <div className="glass-panel w-full max-w-sm rounded-xl border border-[var(--border-strong)] shadow-2xl">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            className="glass-panel w-full max-w-sm rounded-2xl border border-[var(--border-strong)] shadow-2xl"
+          >
             <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5">
               <h2 id="shortcuts-dialog-title" className="text-sm font-semibold text-[var(--text)]">
                 Keyboard Shortcuts
@@ -1117,21 +1208,29 @@ export default function App() {
               <li className="flex justify-between"><span>Undo / Redo</span><span className="font-mono-doc text-[var(--text)]">Ctrl+Z / Ctrl+Y</span></li>
               <li className="flex justify-between"><span>Show this sheet / close modal</span><span className="font-mono-doc text-[var(--text)]">? / Esc</span></li>
             </ul>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       <Footer onOpenPrivacy={() => setPrivacyOpen(true)} onNotify={showToast} />
 
+      <AnimatePresence>
       {toast && (
-        <div
+        <motion.div
           role="status"
           aria-live="polite"
-          className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-[var(--text)] px-4 py-2 text-xs font-medium text-[var(--bg)] shadow-lg"
+          initial={{ opacity: 0, y: 16, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 10, scale: 0.96 }}
+          transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+          className="fixed bottom-12 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[var(--border-strong)] bg-[var(--surface-solid)] px-4 py-2 text-xs font-medium text-[var(--text)] shadow-xl"
         >
           {toast}
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }

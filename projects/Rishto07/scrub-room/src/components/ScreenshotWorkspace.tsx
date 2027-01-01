@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { AIReviewPanel } from './AIReviewPanel';
 import { ErrorBoundary } from './ErrorBoundary';
+import { ScanBeam, SpotlightCard } from './MotionPrimitives';
 import type { AIReviewResponse } from '../core/aiProvider';
 import { detectInText } from '../core/detectors';
 import type { ConversationMessage } from '../core/types';
@@ -386,9 +387,9 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
   }
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[220px_1fr_290px]">
-      {/* Left strip: screenshots */}
-      <aside aria-label="Loaded screenshots" className="flex flex-col border-b border-[var(--border)] bg-[var(--surface)] lg:border-b-0 lg:border-r">
+    <div className="grid h-full min-h-0 grid-cols-1 gap-3 lg:grid-cols-[220px_1fr_300px]">
+      {/* Left strip: floating screenshots */}
+      <aside aria-label="Loaded screenshots" className="spatial-pane flex flex-col overflow-hidden rounded-2xl">
         <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-2.5">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Images ({items.length})
@@ -452,8 +453,8 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
         </ul>
       </aside>
 
-      {/* Center: interactive canvas */}
-      <main className="flex min-h-0 flex-col p-4">
+      {/* Center: floating interactive canvas */}
+      <main className="spatial-pane relative flex min-h-0 flex-col overflow-hidden rounded-2xl p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -589,6 +590,7 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
               style={{ transform: zoom > 1 ? `scale(${zoom})` : undefined, transformOrigin: 'top left' }}
               className="relative inline-block select-none touch-none"
             >
+              <ScanBeam active={Boolean(ocrProgress)} />
               <img
                 ref={imgRef}
                 src={activeItem.previewUrl}
@@ -641,8 +643,8 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
         </p>
       </main>
 
-      {/* Right panel: regions */}
-      <aside aria-label="Image redaction regions" className="flex min-h-0 flex-col border-t border-[var(--border)] bg-[var(--surface)] lg:border-l lg:border-t-0">
+      {/* Right panel: floating regions */}
+      <aside aria-label="Image redaction regions" className="spatial-pane flex min-h-0 flex-col overflow-hidden rounded-2xl">
         <div className="border-b border-[var(--border)] px-3.5 py-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -675,13 +677,15 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
               {activeItem.regions.map((r) => {
                 const isSelected = selectedRegionId === r.id;
                 return (
-                  <li
-                    key={r.id}
-                    onClick={() => setSelectedRegionId(r.id)}
-                    className={`cursor-pointer rounded-lg border bg-[var(--bg)] p-2.5 text-xs ${
-                      isSelected ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)]'
-                    }`}
-                  >
+                  <li key={r.id}>
+                    <SpotlightCard
+                      onClick={() => setSelectedRegionId(r.id)}
+                      className={`cursor-pointer rounded-xl border p-2.5 text-xs transition-all duration-150 ${
+                        isSelected
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]/30 ring-1 ring-[var(--accent)]'
+                          : 'border-[var(--border)] bg-[var(--surface-muted)]/60 hover:border-[var(--border-strong)]'
+                      }`}
+                    >
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5 font-medium text-[var(--text)]">
                         {r.label}
@@ -747,6 +751,7 @@ export function ScreenshotWorkspace({ onStatus }: ScreenshotWorkspaceProps) {
                         <X className="h-3 w-3" aria-hidden="true" /> Keep
                       </button>
                     </div>
+                    </SpotlightCard>
                   </li>
                 );
               })}

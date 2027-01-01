@@ -38,7 +38,7 @@ export function Footer({ onOpenPrivacy, onNotify }: FooterProps) {
 
   return (
     <>
-      <footer className="flex h-9 shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface)] px-4 text-[11px] text-[var(--text-muted)]">
+      <footer className="spatial-pane mx-3 mb-3 flex h-9 shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl px-4 text-[11px] text-[var(--text-muted)]">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
             <img

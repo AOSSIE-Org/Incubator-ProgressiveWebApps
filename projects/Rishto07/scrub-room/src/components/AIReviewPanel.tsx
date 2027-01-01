@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   AlertTriangle,
   Cloud,
@@ -264,13 +265,21 @@ export function AIReviewPanel({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.16 }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ai-review-title"
     >
-      <div className="glass-panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--border-strong)] shadow-2xl">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+        className="glass-panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--border-strong)] shadow-2xl"
+      >
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5">
           <div>
             <h2 id="ai-review-title" className="flex items-center gap-2 text-base font-semibold text-[var(--text)]">
@@ -328,7 +337,7 @@ export function AIReviewPanel({
             <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]/50 p-3.5 text-xs leading-relaxed text-[var(--text-muted)]">
               <p className="font-medium text-[var(--text)]">Deterministic mode (default)</p>
               <p className="mt-1">
-                22 local rules scan automatically inside a Web Worker with zero network access and zero downloads.
+                30+ local rules scan automatically inside a Web Worker with zero network access and zero downloads.
                 Choose Browser NER, Local Ollama, or Cloud BYOK above to flag additional contextual risks such as
                 names, organisations, or unusual credentials.
               </p>
@@ -686,7 +695,7 @@ export function AIReviewPanel({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
